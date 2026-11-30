@@ -104,7 +104,7 @@ function Invoke-OmniDCCInstall {
     if (-not $withMaya -and $Components -eq 'Both') {
         $codexConfigPath = Join-Path $UserProfileRoot '.codex/config.toml'
         if ((Test-Path -LiteralPath $codexConfigPath -PathType Leaf) -and
-            (Select-String -LiteralPath $codexConfigPath -Pattern '^\s*\[mcp_servers\.omnidcc-maya\]' -Quiet)) {
+            (Select-String -LiteralPath $codexConfigPath -Pattern '^\s*\[mcp_servers\.(omnidcc-maya|fx-maya)\]' -Quiet)) {
             $withMaya = $true
             $autoMaya = $true
         }

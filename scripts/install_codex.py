@@ -85,11 +85,15 @@ FXHOUDINIMCP_AUTO_LAYOUT = "0"
 NO_PROXY = "localhost,127.0.0.1,::1"
 PYTHONUTF8 = "1"
 '''
-    previous_env = servers.get("omnidcc-houdini", {}).get("env", {})
+    previous_env = (
+        servers.get("omnidcc-houdini", {}).get("env")
+        or servers.get("fx-agent", {}).get("env")
+        or {}
+    )
     for name in HOUDINI_ENVIRONMENT:
         if name in previous_env:
             block += f"{name} = {json.dumps(previous_env[name], ensure_ascii=False)}\n"
-    return replace_servers(original, {"fxhoudini", "omnidcc-houdini"}, block)
+    return replace_servers(original, {"fxhoudini", "fx-agent", "omnidcc-houdini"}, block)
 
 
 def houdini_package(port: int, existing: Path | None = None) -> str:
@@ -140,15 +144,16 @@ def main() -> None:
         parser.error("请使用当前工程 .venv/Scripts/python.exe 执行安装器。")
     args.data_root = configured_data_root(str(args.data_root))
     config = Path.home() / ".codex/config.toml"
-    old_package = pref / "packages/fxhoudinimcp.json"
+    old_packages = [
+        pref / "packages/fxhoudinimcp.json",
+        pref / "packages/fx-agent.json",
+    ]
     package = pref / "packages/omnidcc.json"
+    existing_package = next((p for p in (package, *old_packages) if p.exists()), None)
     original = config.read_text(encoding="utf-8") if config.exists() else ""
     writes = {
         config: codex_config(original, ROOT, args.data_root, args.port),
-        package: houdini_package(
-            args.port,
-            package if package.exists() else old_package if old_package.exists() else None,
-        ),
+        package: houdini_package(args.port, existing_package),
     }
     skills_root = Path.home() / ".agents/skills"
     skill_names = discover_skills(ROOT)
@@ -169,7 +174,7 @@ def main() -> None:
                 "data_root": str(args.data_root),
                 "port": args.port,
                 "write": [str(p) for p in writes],
-                "retire": str(old_package),
+                "retire": [str(p) for p in old_packages if p.exists()],
                 "skills": [str(p) for p in links],
                 "retire_skills": [str(p) for p in retire_skills],
                 "apply": args.apply,
@@ -186,7 +191,7 @@ def main() -> None:
     # Backups stay local and may contain private settings. Never print their contents.
     backup = Path.home() / ".omnidcc-install-backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup.mkdir(parents=True)
-    touched = [*writes, old_package]
+    touched = [*writes, *old_packages]
     snapshots = {}
     for index, path in enumerate(touched):
         saved = backup / f"{index}-{path.name}"
@@ -205,7 +210,8 @@ def main() -> None:
         for path, content in writes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-        old_package.unlink(missing_ok=True)
+        for old_package in old_packages:
+            old_package.unlink(missing_ok=True)
         for obsolete in retire_skills:
             if obsolete.is_junction():
                 os.rmdir(obsolete)  # Remove only the obsolete junction itself.

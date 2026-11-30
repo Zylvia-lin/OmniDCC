@@ -43,7 +43,7 @@ tool_timeout_sec = 3600
 OMNIDCC_DATA_ROOT = {json.dumps(str(data), ensure_ascii=False)}
 PYTHONUTF8 = "1"
 '''
-    return replace_servers(original, {"omnidcc-maya"}, block)
+    return replace_servers(original, {"fx-maya", "omnidcc-maya"}, block)
 
 
 def module_content(root, data, port=None):
@@ -79,6 +79,7 @@ def main():
     data = configured_data_root(configured) if configured else data_root()
     if args.bridge_port is not None and args.bridge_port not in args.ports:
         parser.error("Fixed bridge port must be included in discovery ports")
+    old_module = args.modules_dir / "fx_maya.mod"
     module = args.modules_dir / "omnidcc_maya.mod"
     if module.exists():
         headers = [line.split() for line in module.read_text(encoding="utf-8").splitlines() if line.startswith("+")]
@@ -98,11 +99,12 @@ def main():
         return
     backup = Path.home() / ".omnidcc-install-backups" / datetime.now().strftime("maya-%Y%m%d-%H%M%S-%f")
     backup.mkdir(parents=True)
-    snapshots = {path: path.read_bytes() if path.exists() else None for path in writes}
+    touched = [*writes, old_module]
+    snapshots = {path: path.read_bytes() if path.exists() else None for path in touched}
     for index, (path, content) in enumerate(snapshots.items()):
         if content is not None:
             (backup / (str(index) + "-" + path.name)).write_bytes(content)
-    (backup / "manifest.json").write_text(json.dumps([str(p) for p in writes]), encoding="utf-8")
+    (backup / "manifest.json").write_text(json.dumps([str(p) for p in touched]), encoding="utf-8")
     created_skill = False
     try:
         if not os.path.lexists(skill):
@@ -117,6 +119,7 @@ def main():
                 os.replace(temporary, path)
             finally:
                 temporary.unlink(missing_ok=True)
+        old_module.unlink(missing_ok=True)
     except Exception:
         for path, content in snapshots.items():
             if content is None:

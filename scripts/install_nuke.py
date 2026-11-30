@@ -32,6 +32,7 @@ DOWNLOADS = {
     ),
 }
 BEGIN, END = "# BEGIN OMNIDCC NUKE", "# END OMNIDCC NUKE"
+LEGACY_MARKERS = (("# BEGIN FX AGENT NUKE", "# END FX AGENT NUKE"),)
 
 
 def port_available(port: int) -> bool:
@@ -58,7 +59,21 @@ enabled = {str(enabled).lower()}
 OMNIDCC_DATA_ROOT = {json.dumps(str(data))}
 PYTHONUTF8 = "1"
 '''
-    return replace_servers(original, {"omnidcc-nuke"}, block)
+    return replace_servers(original, {"fx-nuke", "omnidcc-nuke"}, block)
+
+
+def _strip_marker_block(text: str, begin: str, end: str) -> str:
+    markers = [
+        (token.string, token.start[0], token.end[0])
+        for token in tokenize.generate_tokens(io.StringIO(text).readline)
+        if token.type == tokenize.COMMENT and token.start[1] == 0 and token.string in (begin, end)
+    ]
+    if markers and [marker[0] for marker in markers] != [begin, end]:
+        raise ValueError("Existing Nuke startup marker is invalid")
+    if not markers:
+        return text
+    lines = text.splitlines(keepends=True)
+    return "".join(lines[: markers[0][1] - 1] + lines[markers[1][2] :])
 
 
 def menu_content(
@@ -68,16 +83,8 @@ def menu_content(
     data_root: Path | None = None,
     local_root: Path | None = None,
 ) -> str:
-    markers = [
-        (token.string, token.start[0], token.end[0])
-        for token in tokenize.generate_tokens(io.StringIO(original).readline)
-        if token.type == tokenize.COMMENT and token.start[1] == 0 and token.string in (BEGIN, END)
-    ]
-    if markers and [marker[0] for marker in markers] != [BEGIN, END]:
-        raise ValueError("Existing Nuke startup marker is invalid")
-    if markers:
-        lines = original.splitlines(keepends=True)
-        original = "".join(lines[: markers[0][1] - 1] + lines[markers[1][2] :])
+    for begin, end in (*LEGACY_MARKERS, (BEGIN, END)):
+        original = _strip_marker_block(original, begin, end)
     env_lines = [
         f"    _omnidcc_os.environ.setdefault('OMNIDCC_DATA_ROOT', {str(data_root or default_data_root())!r})",
     ]
