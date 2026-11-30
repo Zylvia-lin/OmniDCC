@@ -8,7 +8,7 @@ CHECKOUT_DATA = Path(__file__).resolve().parents[2] / "data"
 
 
 def local_data_root() -> Path:
-    return (Path.home() / ".omnidcc" / "cache").resolve()
+    return CHECKOUT_DATA.resolve()
 
 
 def data_root() -> Path:
@@ -21,9 +21,7 @@ def configured_data_root(configured: str | None) -> Path:
         path = Path(configured).expanduser()
         if not path.is_absolute():
             raise ValueError("OMNIDCC_DATA_ROOT must be an absolute path")
-        resolved = path.resolve()
-        if not resolved.is_relative_to(CHECKOUT_DATA.resolve()):
-            return resolved
+        return path.resolve()
     return local_data_root()
 
 
@@ -33,13 +31,11 @@ def database_path(root: Path) -> Path:
 
 
 def session_root() -> Path:
-    """Local DCC registries never belong in a shared knowledge directory."""
+    """Local DCC registries default to the active local data directory."""
     configured = os.getenv("OMNIDCC_LOCAL_ROOT")
     if configured:
         path = Path(configured).expanduser()
         if not path.is_absolute():
             raise ValueError("OMNIDCC_LOCAL_ROOT must be absolute")
-        resolved = path.resolve()
-        if not resolved.is_relative_to(CHECKOUT_DATA.resolve()):
-            return resolved
+        return path.resolve()
     return data_root()

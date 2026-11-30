@@ -9,7 +9,7 @@ In OmniDCC, your MCP host agent (Claude, Codex, Antigravity, etc.) owns planning
 1. **Local Knowledge Base & Reviewed Shared Summaries**:
    - Stores only **cross-project reusable** conventions (`user_rules`), general recipes (`workflow` / `compositing` / `lighting` / `render`), and troubleshooting lessons (`troubleshooting`).
    - **Never stores**: client scene files (`.hip`/`.nk`/`.ma`), textures, render sequences, preview images/videos, local/UNC absolute paths (`C:/...`, `//Desktop-...`), or single-shot hard-coded parameter presets.
-   - Active global entries compile into `~/.omnidcc/cache/modules/global/<software>/<module>.md`. Git tracks only reviewed shared summaries and baseline rules.
+   - Active global entries compile into local `data/modules/global/<software>/<module>.md` (gitignored). Git tracks only baseline rules and optional reviewed shared summaries (`src/omnidcc/shared_experiences.json`, empty by default).
 2. **FX Scene Assets (Optional, FX Only — External FX Template)**:
    - When an FX task needs a concrete scene, HDA, or node template, call `omnidcc_search_published_templates` to query a locally running [FX Template](https://github.com/Zylvia-lin/FX-Template) desktop app without copying or parsing scenes into `omnidcc/data`.
 
@@ -58,7 +58,7 @@ Agents pick modules from `omnidcc_get_module_catalog` based on the actual work. 
 
 | Environment Variable | Default | Description |
 | --- | --- | --- |
-| `OMNIDCC_DATA_ROOT` | `~/.omnidcc/cache/` | Absolute path to the local cache directory |
+| `OMNIDCC_DATA_ROOT` | `<repo>/data` | Absolute path to the local data directory |
 | `OMNIDCC_LOCAL_ROOT` | Same as `OMNIDCC_DATA_ROOT` | Directory for local DCC session registration files |
 | `OMNIDCC_TOOL_PROFILE` | `text_only` | Hides low-frequency maintenance tools (`omnidcc_sync_module_baselines`, `omnidcc_refresh_module_guides`, `omnidcc_undo_dream`, `omnidcc_get_dream_runs`); `production` also hides `omnidcc_dream_memory`; `full` exposes all tools |
 | `OMNIDCC_HOUDINI_HIDE_GROUPS` | Empty | Optional comma-separated Houdini subgroups to hide: `chop,cop,top,hda,usd,takes,shelf` |

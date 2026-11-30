@@ -69,7 +69,7 @@ As knowledge accumulates, run the **Dream** consolidation workflow (`omnidcc_dre
 
 ## Local Development
 
-The runtime SQLite database and generated module manuals live in `~/.omnidcc/cache/`. Git tracks only reviewed craft summaries and baseline rules, which are loaded into the local cache on install or startup. See [Usage Guide](public-docs/en/usage-guide.md).
+The runtime SQLite database, session files, and generated module manuals live locally in `data/` (gitignored). Each user starts from an empty personal knowledge base and builds their own module manuals over time; Git tracks only baseline rules and optional reviewed summaries (`src/omnidcc/shared_experiences.json`, empty by default). See [Usage Guide](public-docs/en/usage-guide.md).
 
 ```powershell
 uv sync --frozen

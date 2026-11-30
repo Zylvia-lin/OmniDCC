@@ -124,7 +124,7 @@ function Invoke-OmniDCCInstall {
         if (-not (Test-Path -LiteralPath $NukeExe -PathType Leaf)) { throw 'NukeExe 必须是已有程序文件。' }
         if ($NukePort -in @(8100, 8186, 18186, 54321) -or $NukePort -eq $HoudiniPort) { throw 'Nuke 端口必须与 Houdini、原版 8100 和 54321 不同。' }
     }
-    Write-Host "工程：$AgentRoot`n组件：$Components`n本机缓存：$(Join-Path $UserProfileRoot '.omnidcc/cache')"
+    Write-Host "工程：$AgentRoot`n组件：$Components`n本机数据：$(Join-Path $AgentRoot 'data')"
     if ($withHoudini) { Write-Host "Houdini 偏好：$HoudiniPrefDir；端口：$HoudiniPort" }
     if ($withNuke) { Write-Host "Nuke：$NukeExe；端口：$NukePort" }
     if ($withMaya) {

@@ -36,8 +36,10 @@ integrations/nuke/vendor/
 data/modules/
 data/nuke_sessions/
 data/maya_sessions/
+data/screenshots/
 data/task-locks/
 data/.baseline.lock
+data/baselines/.staging/
 
 # Local proprietary software patch; no redistribution permission
 fix_info_panl_error/

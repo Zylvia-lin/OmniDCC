@@ -246,8 +246,12 @@ def _refresh_menu():
 
 
 def _session_directory():
+    default_root = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "data",
+    )
     root = os.getenv("OMNIDCC_LOCAL_ROOT") or os.getenv("OMNIDCC_DATA_ROOT")
-    return os.path.join(root or os.path.expanduser('~/.omnidcc/cache'), 'nuke_sessions')
+    return os.path.join(root or default_root, 'nuke_sessions')
 
 
 def _publish_session(addon, server, state):

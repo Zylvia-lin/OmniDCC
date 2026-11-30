@@ -2,7 +2,6 @@
 
 import json
 import shutil
-from pathlib import Path
 
 import pytest
 
@@ -58,15 +57,15 @@ def test_migration_rejects_overlapping_roots_and_links(tmp_path):
         migrate_data(source, source.parent)
 
 
-def test_cache_default_is_under_user_profile_and_redirects_old_checkout(tmp_path, monkeypatch):
+def test_default_data_root_is_project_data_and_honors_override(tmp_path, monkeypatch):
     from omnidcc.config import CHECKOUT_DATA, data_root
 
-    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     monkeypatch.delenv("OMNIDCC_DATA_ROOT", raising=False)
     monkeypatch.chdir(tmp_path)
-    assert data_root() == tmp_path / ".omnidcc/cache"
-    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(CHECKOUT_DATA))
-    assert data_root() == tmp_path / ".omnidcc/cache"
+    assert data_root() == CHECKOUT_DATA.resolve()
+    custom = tmp_path / "custom-data"
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(custom))
+    assert data_root() == custom.resolve()
 
 
 @pytest.mark.parametrize("damage", ["corrupt_file", "missing_manifest"])

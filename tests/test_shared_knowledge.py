@@ -10,22 +10,45 @@ from omnidcc import config, shared_knowledge
 from omnidcc.learning import LearningStore
 from omnidcc.memory import MemoryStore
 
+SAMPLE_ENTRY = {
+    "software": "nuke",
+    "modules": ["compositing"],
+    "kind": "workflow",
+    "title": "Sample portable workflow",
+    "method": "Keep each pass isolated before final merge.",
+    "reason": "Makes per-pass adjustments predictable.",
+    "applies_when": "Multi-pass compositing in Nuke.",
+}
 
-def test_first_run_loads_shared_summaries_once_and_never_imports_quotes(tmp_path):
+
+def test_default_shared_experiences_is_empty(tmp_path):
+    assert json.loads(shared_knowledge.SHARED_PATH.read_text(encoding="utf-8")) == []
+    root = tmp_path / "cache"
+    shared_knowledge.load_shared_experiences(root)
+    store = MemoryStore(root)
+    with store.connection() as db:
+        assert db.execute("SELECT count(*) FROM memories").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM user_rules").fetchone()[0] == 0
+
+
+def test_first_run_loads_shared_summaries_once_and_never_imports_quotes(tmp_path, monkeypatch):
+    published = tmp_path / "shared.json"
+    published.write_text(json.dumps([SAMPLE_ENTRY]), encoding="utf-8")
+    monkeypatch.setattr(shared_knowledge, "SHARED_PATH", published)
     root = tmp_path / "cache"
     shared_knowledge.load_shared_experiences(root)
     shared_knowledge.load_shared_experiences(root)
     store = MemoryStore(root)
     with store.connection() as db:
         rows = db.execute("SELECT payload FROM memories").fetchall()
-        assert len(rows) == len(json.loads(shared_knowledge.SHARED_PATH.read_text(encoding="utf-8")))
+        assert len(rows) == 1
         assert db.execute("SELECT count(*) FROM user_rules").fetchone()[0] == 0
         assert all(json.loads(row[0])["evidence_status"] == "text_distilled_reference" for row in rows)
     assert store.search("", "", software="nuke", module="compositing")["items"]
 
 
 def test_removing_a_published_summary_withdraws_it_from_shared_search(tmp_path, monkeypatch):
-    original = json.loads(shared_knowledge.SHARED_PATH.read_text(encoding="utf-8"))[:1]
+    original = [SAMPLE_ENTRY]
     published = tmp_path / "shared.json"
     monkeypatch.setattr(shared_knowledge, "SHARED_PATH", published)
     cache = tmp_path / "cache"
@@ -40,17 +63,18 @@ def test_removing_a_published_summary_withdraws_it_from_shared_search(tmp_path, 
 
 def test_legacy_profile_cache_migrates_privately(tmp_path, monkeypatch):
     home = tmp_path / "home"
+    checkout_data = tmp_path / "checkout/data"
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
     monkeypatch.delenv("OMNIDCC_DATA_ROOT", raising=False)
-    monkeypatch.setattr(shared_knowledge, "CHECKOUT_DATA", tmp_path / "checkout/data")
-    legacy = home / ".omnidcc"
+    monkeypatch.setattr(config, "CHECKOUT_DATA", checkout_data)
+    legacy = home / ".omnidcc/cache"
     LearningStore(legacy).record_rule(
         rule_key="private", title="Private", statement="Private statement",
         user_quote="Private chat excerpt", source_ref="private chat reference", expected_revision=0,
     )
     (config.local_data_root() / "maya_sessions").mkdir(parents=True)
     root = shared_knowledge.prepare_local_data()
-    assert root == config.local_data_root()
+    assert root == checkout_data.resolve()
     assert (legacy / "memory.sqlite3").is_file()
     assert LearningStore(root).get_rule("private")["user_quote"] == "Private chat excerpt"
 
@@ -71,7 +95,7 @@ def test_export_only_admitted_global_summary_fields(tmp_path):
 
 
 def test_shared_sync_refreshes_module_guides_and_skips_redundant_writes(tmp_path, monkeypatch):
-    entries = json.loads(shared_knowledge.SHARED_PATH.read_text(encoding="utf-8"))[:1]
+    entries = [SAMPLE_ENTRY]
     published = tmp_path / "shared.json"
     published.write_text(json.dumps(entries), encoding="utf-8")
     monkeypatch.setattr(shared_knowledge, "SHARED_PATH", published)

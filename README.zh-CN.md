@@ -69,7 +69,7 @@ OmniDCC 启动时使用本机已安装的版本。升级时手动更新仓库并
 
 ## 本地开发
 
-运行数据库与生成的模块手册默认位于 `~/.omnidcc/cache/`。Git 共享经审阅的工艺摘要和基础规范。安装或启动时会把共享摘要载入本机缓存。[数据与共享说明](public-docs/使用指南.md)
+运行数据库、会话登记与生成的模块手册默认保存在项目本地 `data/` 目录（已由 `.gitignore` 忽略，不上传 Git）。每位用户默认从空白记忆库开始，按自己的制作习惯沉淀模块手册；Git 仅保留基础规范与可选的共享摘要入口（`src/omnidcc/shared_experiences.json`，默认为空）。[数据与共享说明](public-docs/使用指南.md)
 
 ```powershell
 uv sync --frozen

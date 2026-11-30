@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from omnidcc.config import CHECKOUT_DATA, data_root, database_path, local_data_root
+from omnidcc.config import data_root, database_path, local_data_root
 from omnidcc.memory import Experience, MemoryStore, usable_sql, validate_text_only_hygiene
 from omnidcc.migration import migrate_data
 from omnidcc.module_guides import refresh_guides
@@ -31,7 +31,8 @@ def summary(payload: dict) -> dict:
 def prepare_local_data() -> Path:
     root = data_root()
     if root == local_data_root() and not database_path(root).is_file():
-        for legacy in (CHECKOUT_DATA, root.parent):
+        legacy_home = Path.home() / ".omnidcc"
+        for legacy in (legacy_home / "cache", legacy_home):
             if not database_path(legacy).is_file():
                 continue
             try:
