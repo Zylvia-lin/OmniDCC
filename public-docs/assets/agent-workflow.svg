@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-labelledby="title desc">
+  <title id="title">FX Agent 端到端工作链路</title>
+  <desc id="desc">展示 FX Agent 从用户需求分流、受门禁制作流程、Houdini/Nuke/Maya 三端 DCC 桥接执行、视觉审片验收到纯文本经验沉淀回流的完整闭环。</desc>
+  <defs>
+    <style>
+      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #f8fafc; }
+      .subtitle { font-size: 12.5px; fill: #94a3b8; }
+      .group-title { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; }
+      .card-title { font-size: 13px; font-weight: 600; fill: #f1f5f9; }
+      .card-sub { font-size: 11px; fill: #cbd5e1; }
+      .card-muted { font-size: 10.5px; fill: #94a3b8; }
+      .badge-text { font-size: 10px; font-weight: 600; }
+      .edge-label { font-size: 10.5px; font-weight: 600; fill: #94a3b8; }
+    </style>
+
+    <!-- 箭头定义 -->
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185"/>
+    </marker>
+
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 背景底板 -->
+  <rect x="0" y="0" width="1200" height="680" rx="14" fill="url(#bg-grad)" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- 顶部标题栏 -->
+  <text x="28" y="38" class="font title">FX Agent 端到端工作链路</text>
+  <text x="28" y="58" class="font subtitle">需求分流  →  任务门禁与知识聚合  →  三端 DCC 受控执行  →  视觉审片验收  →  纯文本经验回流</text>
+  <line x1="28" y1="72" x2="1172" y2="72" stroke="#1e293b" stroke-width="1"/>
+
+  <!-- ==================== 顶部轻量快捷路径栏 (y=86..158) ==================== -->
+  <rect x="252" y="84" width="920" height="66" rx="10" fill="#131c31" stroke="#334155" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="268" y="103" class="font group-title" fill="#94a3b8">轻量直出路径（不触发写操作门禁）</text>
+
+  <!-- 咨询分支 -->
+  <rect x="268" y="110" width="430" height="32" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="280" y="130" class="font card-sub"><tspan fill="#38bdf8" font-weight="700">FX 咨询 / 排错：</tspan>优先检索内部记忆与模块手册 → 直接答复（不连 DCC）</text>
+
+  <!-- 只读检查分支 -->
+  <rect x="716" y="110" width="440" height="32" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="728" y="130" class="font card-sub"><tspan fill="#38bdf8" font-weight="700">只读现场检查：</tspan>只读连接目标 DCC 会话 → 核对工程与参数后直接回报</text>
+
+  <!-- ==================== 第 1 列：入口与宿主 (x=28..218) ==================== -->
+  <rect x="28" y="84" width="190" height="432" rx="10" fill="#131c31" stroke="#1e3a5f" stroke-width="1.2"/>
+  <text x="44" y="108" class="font group-title" fill="#38bdf8">1. 入口与规划</text>
+
+  <!-- 用户需求 -->
+  <rect x="42" y="124" width="162" height="66" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+  <text x="123" y="149" text-anchor="middle" class="font card-title">用户需求</text>
+  <text x="123" y="168" text-anchor="middle" class="font card-muted">咨询 / 检查 / 制作 / 调参</text>
+
+  <!-- 向下箭头 -->
+  <line x1="123" y1="190" x2="123" y2="218" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+
+  <!-- MCP 宿主助手 -->
+  <rect x="42" y="222" width="162" height="92" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+  <text x="123" y="247" text-anchor="middle" class="font card-title">MCP 宿主助手</text>
+  <text x="123" y="266" text-anchor="middle" class="font card-muted">Codex / Antigravity 等</text>
+  <text x="123" y="284" text-anchor="middle" class="font card-muted">加载 skills 工作流、</text>
+  <text x="123" y="300" text-anchor="middle" class="font card-muted">审片与学习协议</text>
+
+  <!-- 意图分流菱形/胶囊 -->
+  <line x1="123" y1="314" x2="123" y2="342" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <rect x="58" y="346" width="130" height="36" rx="18" fill="#0f2942" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="123" y="369" text-anchor="middle" class="font card-title" fill="#7dd3fc">意图分流</text>
+
+  <!-- 外部模板库（可选） -->
+  <rect x="42" y="422" width="162" height="78" rx="8" fill="#172033" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="123" y="445" text-anchor="middle" class="font card-title" fill="#cbd5e1">外部 FX Template</text>
+  <text x="123" y="463" text-anchor="middle" class="font card-muted">（可选联动）</text>
+  <text x="123" y="481" text-anchor="middle" class="mono card-muted">fx_search_published</text>
+  <text x="123" y="493" text-anchor="middle" class="mono card-muted">_templates</text>
+
+  <!-- 意图分流 -> 顶部轻量路径 -->
+  <path d="M 188 364 L 232 364 L 232 126 L 264 126" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-slate)"/>
+
+  <!-- ==================== 第 2 列：受门禁制作流程 (x=252..502) ==================== -->
+  <rect x="252" y="168" width="250" height="348" rx="10" fill="#14182e" stroke="#4f46e5" stroke-width="1.2"/>
+  <text x="268" y="192" class="font group-title" fill="#818cf8">2. 任务门禁与知识聚合</text>
+  <text x="268" y="208" class="font card-muted">锁定工程路径与会话端口，防误改窗口</text>
+
+  <!-- Step 1 -->
+  <rect x="266" y="220" width="222" height="76" rx="8" fill="#1e223f" stroke="#6366f1" stroke-width="1.1"/>
+  <text x="278" y="241" class="font card-title">① 只读核对 &amp; 登记任务</text>
+  <text x="278" y="259" class="mono card-muted">fx_status → fx_begin_task</text>
+  <text x="278" y="277" class="font card-muted">production 制作 / quick_tweak 微调</text>
+
+  <line x1="377" y1="296" x2="377" y2="314" stroke="#818cf8" stroke-width="1.5" marker-end="url(#arrow-indigo)"/>
+
+  <!-- Step 2 -->
+  <rect x="266" y="318" width="222" height="76" rx="8" fill="#1e223f" stroke="#6366f1" stroke-width="1.1"/>
+  <text x="278" y="339" class="font card-title">② 聚合读取纯文本知识</text>
+  <text x="278" y="357" class="mono card-muted">fx_prepare_task_brief</text>
+  <text x="278" y="375" class="font card-muted">规范 / 模块手册 / 历史经验一次拉取</text>
+
+  <line x1="377" y1="394" x2="377" y2="412" stroke="#818cf8" stroke-width="1.5" marker-end="url(#arrow-indigo)"/>
+
+  <!-- Step 3 -->
+  <rect x="266" y="416" width="222" height="82" rx="8" fill="#1e223f" stroke="#6366f1" stroke-width="1.1"/>
+  <text x="278" y="437" class="font card-title">③ 方案放行与疑问确认</text>
+  <text x="278" y="455" class="mono card-muted">fx_set_task_plan (production)</text>
+  <text x="278" y="473" class="font card-muted">quick_tweak 读完简报即可微调</text>
+  <text x="278" y="489" class="font card-muted">不确定项经 fx_task_question 提问</text>
+
+  <!-- 意图分流 -> 登记任务 -->
+  <path d="M 188 364 L 222 364 L 222 258 L 262 258" fill="none" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrow-indigo)"/>
+
+  <!-- 外部模板库 -> Step 2 -->
+  <path d="M 204 461 L 236 461 L 236 356 L 262 356" fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow-slate)"/>
+
+  <!-- ==================== 第 3 列：三端 DCC 执行 (x=544..848) ==================== -->
+  <rect x="544" y="168" width="304" height="348" rx="10" fill="#1c1917" stroke="#d97706" stroke-width="1.2"/>
+  <text x="560" y="192" class="font group-title" fill="#fbbf24">3. 三端 DCC 受门禁执行</text>
+  <text x="560" y="208" class="font card-muted">放行后统一携带 fx_task_id 操作本地软件</text>
+
+  <!-- Houdini -->
+  <rect x="558" y="220" width="276" height="84" rx="8" fill="#29221a" stroke="#f59e0b" stroke-width="1.1"/>
+  <text x="572" y="242" class="font card-title" fill="#fde68a">Houdini · fx-agent</text>
+  <rect x="752" y="228" width="70" height="20" rx="4" fill="#451a03" stroke="#f59e0b" stroke-opacity="0.6"/>
+  <text x="787" y="242" text-anchor="middle" class="mono badge-text" fill="#fcd34d">:18186</text>
+  <text x="572" y="263" class="font card-sub">节点构建 / VEX / 参数暴露与解算</text>
+  <text x="572" y="281" class="font card-muted">$HIP 与 File Cache 护栏 · 原生 Render View</text>
+
+  <!-- Nuke -->
+  <rect x="558" y="316" width="276" height="84" rx="8" fill="#29221a" stroke="#f59e0b" stroke-width="1.1"/>
+  <text x="572" y="338" class="font card-title" fill="#fde68a">Nuke · fx-nuke</text>
+  <rect x="752" y="324" width="70" height="20" rx="4" fill="#451a03" stroke="#f59e0b" stroke-opacity="0.6"/>
+  <text x="787" y="338" text-anchor="middle" class="mono badge-text" fill="#fcd34d">:8187+</text>
+  <text x="572" y="359" class="font card-sub">多窗口会话发现 / 节点构建与树状布局</text>
+  <text x="572" y="377" class="font card-muted">Viewer 多曝光与单通道抓图 · 上游问题反馈</text>
+
+  <!-- Maya -->
+  <rect x="558" y="412" width="276" height="86" rx="8" fill="#29221a" stroke="#f59e0b" stroke-width="1.1"/>
+  <text x="572" y="434" class="font card-title" fill="#fde68a">Maya · fx-maya</text>
+  <rect x="734" y="420" width="88" height="20" rx="4" fill="#451a03" stroke="#f59e0b" stroke-opacity="0.6"/>
+  <text x="778" y="434" text-anchor="middle" class="mono badge-text" fill="#fcd34d">:18770..89</text>
+  <text x="572" y="455" class="font card-sub">显式会话绑定 / Arnold &amp; Redshift 灯光</text>
+  <text x="572" y="473" class="font card-muted">HDRI / 照明连接 / 单帧渲染 (Py2 &amp; Py3)</text>
+
+  <!-- Step 3 -> DCC 放行箭头 -->
+  <path d="M 488 457 L 522 457 L 522 358 L 540 358" fill="none" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <rect x="513" y="370" width="18" height="76" rx="4" fill="#0d1322"/>
+  <text x="526" y="408" class="font edge-label" fill="#fcd34d" transform="rotate(-90 526 408)" text-anchor="middle">任务放行</text>
+
+  <!-- ==================== 第 4 列：交付核验与视觉审片 (x=890..1172) ==================== -->
+  <rect x="890" y="168" width="282" height="348" rx="10" fill="#0f231e" stroke="#10b981" stroke-width="1.2"/>
+  <text x="906" y="192" class="font group-title" fill="#34d399">4. 交付核验与视觉审片</text>
+  <text x="906" y="208" class="font card-muted">结构自检 + 多帧/多曝光视觉诊断</text>
+
+  <!-- Save & Check -->
+  <rect x="904" y="220" width="254" height="76" rx="8" fill="#132e27" stroke="#10b981" stroke-width="1.1"/>
+  <text x="918" y="241" class="font card-title">另存迭代版 &amp; 结构检查</text>
+  <text x="918" y="259" class="font card-muted">保留主版本号追加迭代号（如 v02_01）</text>
+  <text x="918" y="277" class="mono card-muted">verify_network / find_broken_reads</text>
+
+  <line x1="1031" y1="296" x2="1031" y2="314" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)"/>
+
+  <!-- Visual Critique -->
+  <rect x="904" y="318" width="254" height="80" rx="8" fill="#132e27" stroke="#10b981" stroke-width="1.1"/>
+  <text x="918" y="339" class="font card-title">视觉审片（fx-visual-critique）</text>
+  <text x="918" y="357" class="font card-muted">多时间点 / 多曝光 / Alpha 通道诊断</text>
+  <text x="918" y="375" class="font card-muted">定位穿帮并输出节点级修改单</text>
+
+  <line x1="1031" y1="398" x2="1031" y2="416" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrow-emerald)"/>
+
+  <!-- Finish -->
+  <rect x="904" y="420" width="254" height="78" rx="8" fill="#132e27" stroke="#34d399" stroke-width="1.4"/>
+  <text x="918" y="441" class="font card-title" fill="#6ee7b7">验收收尾（fx_finish_task）</text>
+  <text x="918" y="459" class="font card-muted">提交当前 revision 与审片结论</text>
+  <text x="918" y="477" class="font card-muted">免工程与截图归档（case_id 留空）</text>
+
+  <!-- DCC -> Verify 箭头 -->
+  <line x1="848" y1="258" x2="886" y2="258" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-emerald)"/>
+
+  <!-- 审片未通过 -> 回退 DCC 迭代 -->
+  <path d="M 904 358 L 852 358" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-rose)"/>
+  <text x="878" y="349" text-anchor="middle" class="font edge-label" fill="#fda4af">未通过</text>
+  <text x="878" y="373" text-anchor="middle" class="font edge-label" fill="#fda4af">迭代修</text>
+
+  <!-- ==================== 底部横向通栏：纯文本经验沉淀与回流 (y=544..656) ==================== -->
+  <rect x="28" y="544" width="1144" height="112" rx="10" fill="#13192b" stroke="#0ea5e9" stroke-width="1.2"/>
+  <text x="44" y="568" class="font group-title" fill="#38bdf8">5. 纯文本经验沉淀与回流闭环（fx-learning · 脱敏无绝对路径、不存工程与贴图）</text>
+
+  <!-- 本机缓存与模块手册（左） -->
+  <rect x="44" y="582" width="372" height="60" rx="8" fill="#1a243b" stroke="#38bdf8" stroke-width="1.2"/>
+  <text x="58" y="604" class="font card-title" fill="#7dd3fc">本机纯文本知识库（~/.fx-agent/cache/）</text>
+  <text x="58" y="624" class="font card-muted">SQLite + 自动编译模块手册（经审阅摘要可同步 Git）</text>
+
+  <!-- Dream 整理（中） -->
+  <rect x="452" y="582" width="244" height="60" rx="8" fill="#1a243b" stroke="#38bdf8" stroke-opacity="0.7"/>
+  <text x="466" y="604" class="font card-title">阶段整理与去重</text>
+  <text x="466" y="624" class="mono card-muted">fx_dream_memory (preview → apply)</text>
+
+  <!-- 提炼入库（右） -->
+  <rect x="732" y="582" width="424" height="60" rx="8" fill="#1a243b" stroke="#38bdf8" stroke-opacity="0.7"/>
+  <text x="746" y="604" class="font card-title">规范 / 通用工艺 / 纠错提纯写入</text>
+  <text x="746" y="624" class="mono card-muted" style="font-size: 9.8px;">fx_record_user_rule · fx_submit_experience · fx_finalize_learning</text>
+
+  <!-- Finish -> 提炼入库 -->
+  <line x1="1031" y1="498" x2="1031" y2="578" stroke="#38bdf8" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+
+  <!-- 提炼入库 -> Dream -> 本机知识库 -->
+  <line x1="732" y1="612" x2="700" y2="612" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <line x1="452" y1="612" x2="420" y2="612" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <!-- 本机知识库 -> 反哺任务简报（向上虚线箭头） -->
+  <path d="M 244 582 L 244 374 L 262 374" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-blue)"/>
+  <text x="234" y="535" text-anchor="end" class="font edge-label" fill="#7dd3fc">反哺下次咨询与任务简报</text>
+</svg>
