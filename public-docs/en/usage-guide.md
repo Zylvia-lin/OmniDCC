@@ -7,6 +7,7 @@ In OmniDCC, your MCP host agent (Claude, Codex, Antigravity, etc.) owns planning
 ## 1. Core Principle: Knowledge Base vs. External FX Template Library
 
 1. **Local Knowledge Base & Reviewed Shared Summaries**:
+   - **Starts Empty by Design**: All learned conventions, recipes, and module manuals are stored strictly locally (`data/`), and OmniDCC does not bundle pre-populated knowledge data. Out of the box it behaves much like any standard DCC MCP tool and improves as you accumulate your own experience over time (consolidated with Dream).
    - Stores only **cross-project reusable** conventions (`user_rules`), general recipes (`workflow` / `compositing` / `lighting` / `render`), and troubleshooting lessons (`troubleshooting`).
    - **Never stores**: client scene files (`.hip`/`.nk`/`.ma`), textures, render sequences, preview images/videos, local/UNC absolute paths (`C:/...`, `//Desktop-...`), or single-shot hard-coded parameter presets.
    - Active global entries compile into local `data/modules/global/<software>/<module>.md` (gitignored). Git tracks only baseline rules and optional reviewed shared summaries (`src/omnidcc/shared_experiences.json`, empty by default).

@@ -329,3 +329,68 @@ def test_start_rebinds_timer_callback_after_reload(environment):
     module.start()
     assert timer.timeout.disconnect.call_count == 2
     assert timer.timeout.connect.call_count == 2
+
+
+def test_exclusive_listener_accepts_second_client_while_first_is_idle(environment):
+    import socket
+    import threading
+
+    module, addon, _, _, _ = environment
+    module.start()
+    server = addon._omnidcc_server
+    server.port = 0
+    server._emit_log = Mock()
+    ready = threading.Event()
+    release_first = threading.Event()
+    served = []
+
+    def handle_client(client):
+        served.append(client)
+        client.sendall(b"ok\n")
+        if len(served) == 1:
+            release_first.wait(2.0)
+        client.close()
+
+    server._handle_client = handle_client
+    original_open = module._open_listener
+    bound_port = []
+
+    def capture_open(port):
+        listener = original_open(port)
+        bound_port.append(listener.getsockname()[1])
+        ready.set()
+        return listener
+
+    module._open_listener = capture_open
+    thread = threading.Thread(target=server._serve, daemon=True)
+    thread.start()
+    assert ready.wait(2.0)
+    try:
+        with socket.create_connection(("127.0.0.1", bound_port[0]), timeout=1.0) as first:
+            assert first.recv(16) == b"ok\n"
+            with socket.create_connection(("127.0.0.1", bound_port[0]), timeout=1.0) as second:
+                assert second.recv(16) == b"ok\n"
+    finally:
+        release_first.set()
+        server._running = False
+        thread.join(2.0)
+    assert not thread.is_alive()
+    assert len(served) == 2
+
+
+def test_background_heartbeat_refreshes_session_without_main_thread(environment):
+    import json
+
+    module, addon, host, _, _ = environment
+    module.start()
+    server = addon._omnidcc_server
+    module._publish_session(addon, server, "Running")
+    path = next(module._session_directory().glob("*.json"))
+    before = json.loads(path.read_text(encoding="utf-8"))
+    server._omnidcc_last_heartbeat = before["updated_at"] - 10.0
+    host.root = Mock(side_effect=AssertionError("Background heartbeat must not touch Nuke main thread"))
+    module._refresh_session_heartbeat(server)
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["updated_at"] > before["updated_at"]
+    assert after["script"] == before["script"]
+    assert after["port"] == before["port"]

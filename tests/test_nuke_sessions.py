@@ -213,3 +213,45 @@ async def test_selection_waits_for_entire_mcp_call(tmp_path, monkeypatch):
             "port": 8188, "pid": 42, "session_id": "new", "expected_script": "B.nk",
         }),
     )
+
+
+def test_select_same_port_new_session_reconnects_instead_of_reusing_stale_handshake(monkeypatch):
+    import nukemcp.connection
+
+    conn = SerializedConnection(8187)
+    old = Mock(is_connected=True)
+    conn._connection = old
+    conn.handshake = dict(nuke_version="15.2v1", pid=100, session_id="old-session")
+    conn.failed = False
+
+    candidate = Mock(is_connected=True)
+    candidate.connect.return_value = dict(nuke_version="15.2v1", pid=200, session_id="new-session")
+    candidate.send_command.return_value = {"name": "Root"}
+    monkeypatch.setattr(nukemcp.connection, "NukeConnection", lambda *args: candidate)
+
+    result = conn.select(8187, 200, "new-session", "Root")
+    assert result["connected"] is True
+    assert conn._connection is candidate
+    assert conn.handshake["pid"] == 200
+    assert conn.handshake["session_id"] == "new-session"
+    old.disconnect.assert_called_once()
+
+
+def test_select_same_session_reconnects_when_socket_already_closed(monkeypatch):
+    import nukemcp.connection
+
+    conn = SerializedConnection(8187)
+    old = Mock(is_connected=False)
+    conn._connection = old
+    conn.handshake = dict(nuke_version="15.2v1", pid=100, session_id="same-session")
+    conn.failed = False
+
+    candidate = Mock(is_connected=True)
+    candidate.connect.return_value = dict(nuke_version="15.2v1", pid=100, session_id="same-session")
+    candidate.send_command.return_value = {"name": "Root"}
+    monkeypatch.setattr(nukemcp.connection, "NukeConnection", lambda *args: candidate)
+
+    result = conn.select(8187, 100, "same-session", "Root")
+    assert result["connected"] is True
+    assert conn._connection is candidate
+    old.disconnect.assert_called_once()

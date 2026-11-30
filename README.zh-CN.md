@@ -1,14 +1,27 @@
-# OmniDCC
+<div align="center">
+  <img src="public-docs/assets/omnidcc-icon.png" alt="OmniDCC" width="120" height="120" />
+  <h1>OmniDCC</h1>
+  <p><a href="README.md">English</a> | <strong>简体中文</strong></p>
+  <p>
+    面向 <strong>Houdini、Nuke 与 Maya</strong> 的本地 MCP 制作助手，让 Claude、Codex、Antigravity 等支持 MCP 的 AI 助手直接操作本地 DCC 软件，并在制作过程中持续沉淀可复用的规范与经验。
+  </p>
+  <p>
+    <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-blue" alt="Python 3.12+" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+    <a href="https://github.com/Zylvia-lin/OmniDCC/stargazers"><img src="https://img.shields.io/github/stars/Zylvia-lin/OmniDCC?style=flat" alt="GitHub stars" /></a>
+  </p>
+  <p>
+    <a href="#核心特性">核心特性</a> ·
+    <a href="#工作链路">工作链路</a> ·
+    <a href="#快速开始">快速开始</a> ·
+    <a href="#文档导航">文档导航</a> ·
+    <a href="CONTRIBUTING.md">贡献指南</a> ·
+    <a href="#联系方式">联系作者</a>
+  </p>
+</div>
 
-[English](README.md) | **简体中文**
-
-面向 **Houdini、Nuke 与 Maya** 的本地 MCP 制作助手，让 Claude、Codex、Antigravity 等支持 MCP 的 AI 助手直接操作本地 DCC 软件，并在制作过程中持续沉淀可复用的规范与经验。
-
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/Zylvia-lin/OmniDCC?style=flat)](https://github.com/Zylvia-lin/OmniDCC/stargazers)
-
-[核心特性](#核心特性) · [工作链路](#工作链路) · [快速开始](#快速开始) · [文档导航](#文档导航) · [贡献指南](CONTRIBUTING.md) · [联系作者](#联系方式)
+> [!NOTE]
+> **关于本地知识库与使用预期**：OmniDCC 学习沉淀的所有个人规范、工艺经验与模块手册均**仅保存在用户本机**（`data/` 目录），**工具本身不内置、也不提供预置的知识数据**。因此，**初期使用时与大多数常规 DCC MCP 工具无异**；随着你在日常制作中长期使用、纠错反馈并持续积累（配合 Dream 定期整理），本地知识库会越来越贴合你的个人习惯与工作流，用得越久越好用。
 
 ## 核心特性
 

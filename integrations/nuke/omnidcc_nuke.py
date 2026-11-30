@@ -6,6 +6,7 @@ import json
 import os
 import socket
 import sys
+import threading
 import time
 import uuid
 from importlib import import_module
@@ -58,19 +59,37 @@ def _install_dispatch(addon):
     bridge._run_in_nuke = _dispatch_with_result
 
 
+_SESSION_IO_LOCK = threading.Lock()
+
+
 def _open_listener(port):
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         # Windows SO_REUSEADDR permits competing Nuke instances to share a port.
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        listener.settimeout(1.0)
+        listener.settimeout(0.25)
         listener.bind(("127.0.0.1", port))
-        listener.listen(1)
+        listener.listen(8)
         return listener
     except Exception:
         listener.close()
         raise
+
+
+def _close_active_clients(server):
+    lock = getattr(server, "_omnidcc_clients_lock", None)
+    clients = getattr(server, "_omnidcc_clients", None)
+    if lock is None or clients is None:
+        return
+    with lock:
+        active = list(clients)
+        clients.clear()
+    for client in active:
+        with suppress(OSError, socket.error):
+            client.shutdown(socket.SHUT_RDWR)
+        with suppress(OSError, socket.error):
+            client.close()
 
 
 def _serve_exclusive(self):
@@ -87,17 +106,43 @@ def _serve_exclusive(self):
     else:
         raise OSError("No free Nuke session port in the configured 16-port range")
     self._server_sock = listener
+    self._omnidcc_clients_lock = threading.Lock()
+    self._omnidcc_clients = set()
+    worker_threads = []
     self._emit_log('Listening exclusively on 127.0.0.1:{}'.format(self.port))
-    while self._running:
+
+    def _run_client(client_sock, peer_addr):
         try:
-            client, addr = listener.accept()
-        except socket.timeout:
-            continue
-        except (OSError, socket.error):
-            break
-        self._emit_log('Client connected from {}:{}'.format(addr[0], addr[1]))
-        self._handle_client(client)
-        self._emit_log("Client disconnected")
+            self._emit_log('Client connected from {}:{}'.format(peer_addr[0], peer_addr[1]))
+            self._handle_client(client_sock)
+            self._emit_log("Client disconnected")
+        finally:
+            with self._omnidcc_clients_lock:
+                self._omnidcc_clients.discard(client_sock)
+            with suppress(OSError, socket.error):
+                client_sock.close()
+
+    try:
+        while self._running:
+            _refresh_session_heartbeat(self)
+            try:
+                client, addr = listener.accept()
+            except socket.timeout:
+                worker_threads = [t for t in worker_threads if t.is_alive()]
+                continue
+            except (OSError, socket.error):
+                break
+            with self._omnidcc_clients_lock:
+                self._omnidcc_clients.add(client)
+            worker = threading.Thread(target=_run_client, args=(client, addr))
+            worker.daemon = True
+            worker.start()
+            worker_threads.append(worker)
+            worker_threads = [t for t in worker_threads if t.is_alive()]
+    finally:
+        _close_active_clients(self)
+        for worker in worker_threads:
+            worker.join(2.0)
 
 
 def _serve_with_cleanup(self):
@@ -109,6 +154,7 @@ def _serve_with_cleanup(self):
             _write_console_log('Server error: {}: {}'.format(type(error).__name__, error))
     finally:
         self._running = False
+        _close_active_clients(self)
         listener = self._server_sock
         if listener is not None:
             with suppress(OSError, socket.error):
@@ -254,35 +300,76 @@ def _session_directory():
     return os.path.join(root or default_root, 'nuke_sessions')
 
 
-def _publish_session(addon, server, state):
+def _write_session_record(path, record):
+    make_directory(os.path.dirname(path))
+    temporary = os.path.splitext(path)[0] + '.tmp'
+    with io.open(temporary, 'w', encoding='utf-8') as stream:
+        stream.write(text_type(json.dumps(record, ensure_ascii=True)))
+    replace_file(temporary, path)
+
+
+def _refresh_session_heartbeat(server):
+    """Keep the session file fresh from the socket thread even if Nuke's GUI thread is busy."""
+    if not getattr(server, "_running", False) or getattr(server, "_server_sock", None) is None:
+        return
+    session_id = getattr(server, "_omnidcc_session_id", None)
+    script = getattr(server, "_omnidcc_last_script", None)
+    nuke_version = getattr(server, "_omnidcc_last_version", None)
+    if not session_id or script is None or nuke_version is None:
+        return
     path = os.path.join(_session_directory(), '{}.json'.format(os.getpid()))
-    try:
-        if state != "Running":
-            addon._omnidcc_last_session_pub = None
-            remove_file(path)
-            return
-        nuke = addon._get_nuke()
-        script = nuke.root().name()
-        now = time.time()
-        last = getattr(addon, "_omnidcc_last_session_pub", None)
-        sig = (state, server.port, server._omnidcc_session_id, script)
-        # Avoid 1Hz disk churn: rewrite immediately on state/script change or every 5s heartbeat.
-        if last is not None and last[0] == sig and (now - last[1]) < 5.0 and os.path.isfile(path):
+    now = time.time()
+    with _SESSION_IO_LOCK:
+        last_time = getattr(server, "_omnidcc_last_heartbeat", 0.0)
+        if (now - last_time) < 5.0 and os.path.isfile(path):
             return
         record = {
             "pid": os.getpid(),
             "port": server.port,
-            "session_id": server._omnidcc_session_id,
+            "session_id": session_id,
             "script": script,
-            "nuke_version": nuke.NUKE_VERSION_STRING,
+            "nuke_version": nuke_version,
             "updated_at": now,
         }
-        make_directory(os.path.dirname(path))
-        temporary = os.path.splitext(path)[0] + '.tmp'
-        with io.open(temporary, 'w', encoding='utf-8') as stream:
-            stream.write(text_type(json.dumps(record, ensure_ascii=True)))
-        replace_file(temporary, path)
-        addon._omnidcc_last_session_pub = (sig, now)
+        try:
+            _write_session_record(path, record)
+            server._omnidcc_last_heartbeat = now
+        except (OSError, socket.error):
+            pass
+
+
+def _publish_session(addon, server, state):
+    path = os.path.join(_session_directory(), '{}.json'.format(os.getpid()))
+    try:
+        with _SESSION_IO_LOCK:
+            if state != "Running":
+                addon._omnidcc_last_session_pub = None
+                if server is not None:
+                    server._omnidcc_last_heartbeat = 0.0
+                remove_file(path)
+                return
+            nuke = addon._get_nuke()
+            script = nuke.root().name()
+            nuke_version = nuke.NUKE_VERSION_STRING
+            server._omnidcc_last_script = script
+            server._omnidcc_last_version = nuke_version
+            now = time.time()
+            last = getattr(addon, "_omnidcc_last_session_pub", None)
+            sig = (state, server.port, server._omnidcc_session_id, script)
+            # Avoid 1Hz disk churn: rewrite immediately on state/script change or every 5s heartbeat.
+            if last is not None and last[0] == sig and (now - last[1]) < 5.0 and os.path.isfile(path):
+                return
+            record = {
+                "pid": os.getpid(),
+                "port": server.port,
+                "session_id": server._omnidcc_session_id,
+                "script": script,
+                "nuke_version": nuke_version,
+                "updated_at": now,
+            }
+            _write_session_record(path, record)
+            addon._omnidcc_last_session_pub = (sig, now)
+            server._omnidcc_last_heartbeat = now
     except (OSError, socket.error) as error:
         _write_console_log('Cannot publish Nuke session: {}'.format(error))
 
@@ -324,6 +411,7 @@ def _stop_bridge(addon, server):
     if server is not None:
         server.stop()
         server._omnidcc_error = False
+        _close_active_clients(server)
     client = getattr(addon, "_event_client_socket", None)
     if client is not None:
         with suppress(OSError, socket.error):

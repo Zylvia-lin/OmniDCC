@@ -57,7 +57,15 @@ class SerializedConnection:
         if not 1 <= port <= 65535:
             raise ValueError("Invalid Nuke port")
         with self._lock:
-            if self.handshake and self.port == port and not self.failed:
+            same_session = (
+                bool(self.handshake)
+                and self.port == port
+                and not self.failed
+                and self.handshake.get("pid") == pid
+                and self.handshake.get("session_id") == session_id
+                and getattr(self._connection, "is_connected", True)
+            )
+            if same_session:
                 candidate = self._connection
                 handshake = self.handshake
             else:

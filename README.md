@@ -1,14 +1,27 @@
-# OmniDCC
+<div align="center">
+  <img src="public-docs/assets/omnidcc-icon.png" alt="OmniDCC" width="120" height="120" />
+  <h1>OmniDCC</h1>
+  <p><strong>English</strong> | <a href="README.zh-CN.md">简体中文</a></p>
+  <p>
+    A local <strong>Model Context Protocol (MCP) server</strong> and AI production workbench for <strong>SideFX Houdini, Foundry Nuke, and Autodesk Maya</strong>. Connect Claude, Codex, Antigravity, or any MCP-compatible AI coding agent directly to your local DCC apps for VFX, compositing, lighting, and rendering—while continuously distilling reusable production rules and studio knowledge.
+  </p>
+  <p>
+    <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-blue" alt="Python 3.12+" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+    <a href="https://github.com/Zylvia-lin/OmniDCC/stargazers"><img src="https://img.shields.io/github/stars/Zylvia-lin/OmniDCC?style=flat" alt="GitHub stars" /></a>
+  </p>
+  <p>
+    <a href="#key-features">Key Features</a> ·
+    <a href="#workflow">Workflow</a> ·
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#documentation">Documentation</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="#contact">Contact</a>
+  </p>
+</div>
 
-**English** | [简体中文](README.zh-CN.md)
-
-A local **Model Context Protocol (MCP) server** and AI production workbench for **SideFX Houdini, Foundry Nuke, and Autodesk Maya**. Connect Claude, Codex, Antigravity, or any MCP-compatible AI coding agent directly to your local DCC apps for VFX, compositing, lighting, and rendering—while continuously distilling reusable production rules and studio knowledge.
-
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/Zylvia-lin/OmniDCC?style=flat)](https://github.com/Zylvia-lin/OmniDCC/stargazers)
-
-[Key Features](#key-features) · [Workflow](#workflow) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md) · [Contact](#contact)
+> [!NOTE]
+> **Local Knowledge Base & Cold-Start Expectation**: All learned conventions, production recipes, and compiled module manuals live **strictly on your local machine** (`data/`). **OmniDCC itself does not ship with pre-populated knowledge data.** Out of the box, it behaves much like any standard DCC MCP tool—it gets progressively better only as you use it over time, provide feedback, and build up your own local knowledge base (periodically consolidated with Dream).
 
 ## Key Features
 
