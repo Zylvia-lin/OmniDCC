@@ -1,6 +1,6 @@
 ---
 name: fx-learning
-description: 当用户在 FX 制作对话中提出长期规范、纠正结果、排错解决或确认有效方法时，以纯文本形式提炼跨项目可复用的通用经验并自动同步到模块手册。不保存工程、贴图或截图等项目文件。
+description: 当用户在 FX 制作对话中提出长期规范、纠正结果、排错解决、确认有效方法，或要求从已有工程只读拆解提炼经验时，以纯文本形式提炼跨项目可复用的通用经验并自动同步到模块手册。不保存工程、贴图或截图等项目文件。
 ---
 
 # 纯文本通用经验沉淀指南
@@ -53,12 +53,31 @@ description: 当用户在 FX 制作对话中提出长期规范、纠正结果、
    - 调用 `fx_finalize_learning` 提纯跨项目通用的 `method`、`reason`、`applies_when`。如果提炼出的技巧适用范围比反馈更窄，传入该条经验的 `modules`，由工具刷新对应手册。
 3. 修改旧反馈会自动停用由旧版本派生的经验，防止重复旧错。
 
-## 4. 再次制作时召回知识与检索模板
+## 4. 从已有工程只读拆解并提炼经验
+
+当用户希望从已有工程（`.hip` / `.nk` / `.ma` / `.mb`）总结可复用经验时，严格遵循**先征得允许、只读不改、确认后入库**流程：
+
+1. **请求用户授权（禁止擅自切工程）**：
+   - 先核对目标工程路径与当前 DCC 会话状态；若当前窗口已打开其他工程或存在未保存改动，先明确提示用户。
+   - 向用户说明将**只读打开目标工程用于学习总结（不修改节点、不渲染、不保存覆盖）**，等待用户明确允许后再执行打开操作。
+   - 若为纯文本工程（`.nk` / `.ma`）且无需现场检查，可直接离线读取文本分析，避免打断当前 DCC 会话。
+2. **获批后自动打开并只读拆解**：
+   - 用户允许后，若目标工程尚未打开，先按门禁登记目标工程（`fx_begin_task(kind="quick_tweak", scene_path=<目标工程路径>, ...)` 与 `fx_prepare_task_brief`），再携带 `fx_task_id` 调用 `load_scene`（Houdini / Maya）或 `load_script`（Nuke）自动加载；全程仅调用只读工具，严禁修改或保存原工程。
+   - 按软件只读拆解节点骨架、核心参数逻辑与排错设计：
+     - **Houdini**：`get_scene_summary`、`get_network_overview`、`get_node_info`、`get_wrangle_code`、`get_parameters` 等。
+     - **Nuke**：`get_script_info`、`get_node_info`、`find_nodes_by_type` 等（或直接解析 `.nk` 文本）。
+     - **Maya**：`get_maya_scene_info`、`list_maya_lights`、`inspect_maya_light` 等（或直接解析 `.ma` 文本）。
+3. **脱敏总结与确认入库**：
+   - 按「入库质量红线」去除项目名、镜头号、本机/UNC 绝对路径与单镜头写死数值，先向用户展示结构化的经验草案（`software`、`modules`、`kind`、`applies_when`、`method`、`reason`）。
+   - **用户明确确认后**：通用工艺/排错用 `fx_submit_experience(source_type="user", ...)` 正式入库（`active`）并刷新对应模块手册；长期规范用 `fx_record_user_rule` 记录；检查 `module_guides.state`，如为 `pending_rebuild` 及时修复。
+   - 未经用户确认的拆解结论若需暂存，仅以 `source_type="observed"` 或 `"inferred"` 保留为 `candidate` 候选，不直接写入正式模块手册；若成品工程本身值得原样复用，提醒用户发布到外部 FX Template 模板库。
+
+## 5. 再次制作时召回知识与检索模板
 
 - **纯文本经验召回**：开工优先调用 `fx_prepare_task_brief(task_id=...)` 一次读取 `production_rules`、纯文本模块手册 `module_knowledge` 与 `memory_matches`；遇 `reference_hint.has_matches=true` 时按同条件以 `include_candidates=true` 查看候选参考。
 - **现成工程模板检索**：需要复用现成效果工程、HDA 或节点资产时，直接调用 `fx_search_published_templates` 搜索外部 FX Template 特效模板库，不在 `fx-agent/data` 维护重型效果卡。
 
-## 5. 阶段整理纯文本记忆（Dream）
+## 6. 阶段整理纯文本记忆（Dream）
 
 有新经验积累或发现重复/冲突条目时执行纯文本整理：
 1. `fx_dream_memory(mode="preview", software=..., module=..., cursor=...)` 分页预览；用 `fx_get_memory` 核对全文与冲突。
