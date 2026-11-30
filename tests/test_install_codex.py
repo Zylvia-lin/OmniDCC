@@ -30,10 +30,10 @@ TOKEN = "untouched"
     assert parsed["model"] == "existing-model"
     assert parsed["mcp_servers"]["other"] == tomllib.loads(before)["mcp_servers"]["other"]
     assert "fxhoudini" not in parsed["mcp_servers"]
-    agent = parsed["mcp_servers"]["fx-agent"]
+    agent = parsed["mcp_servers"]["omnidcc-houdini"]
     assert agent["env"]["HOUDINI_PORT"] == "8186"
-    assert agent["env"]["FX_AGENT_DATA_ROOT"] == str(tmp_path)
-    assert agent["args"] == ["-m", "fx_agent"]
+    assert agent["env"]["OMNIDCC_DATA_ROOT"] == str(tmp_path)
+    assert agent["args"] == ["-m", "omnidcc"]
     assert installer.codex_config(updated, ROOT, tmp_path, 8186) == updated
 
 
@@ -45,20 +45,20 @@ def test_quoted_old_server_header_is_removed(tmp_path):
 
 
 def test_upgrade_preserves_houdini_token_setting(tmp_path):
-    before = '''[mcp_servers.fx-agent]
+    before = '''[mcp_servers.omnidcc-houdini]
 command = "old"
-[mcp_servers.fx-agent.env]
-FX_AGENT_HOUDINI_TOKEN = "test-token"
+[mcp_servers.omnidcc-houdini.env]
+OMNIDCC_HOUDINI_TOKEN = "test-token"
 '''
     updated = installer.codex_config(before, ROOT, tmp_path, 8186)
-    agent = tomllib.loads(updated)["mcp_servers"]["fx-agent"]
-    assert agent["env"]["FX_AGENT_HOUDINI_TOKEN"] == "test-token"
-    assert "FX_AGENT_HOUDINI_TOKEN" in agent["env_vars"]
+    agent = tomllib.loads(updated)["mcp_servers"]["omnidcc-houdini"]
+    assert agent["env"]["OMNIDCC_HOUDINI_TOKEN"] == "test-token"
+    assert "OMNIDCC_HOUDINI_TOKEN" in agent["env_vars"]
     assert installer.codex_config(updated, ROOT, tmp_path, 8186) == updated
 
 
 def test_houdini_cannot_take_registered_nuke_port_even_when_not_listening(tmp_path):
-    before = '[mcp_servers.fx-nuke]\nargs=["-m","fx_agent.nuke_server","--port","8187"]\n'
+    before = '[mcp_servers.omnidcc-nuke]\nargs=["-m","omnidcc.nuke_server","--port","8187"]\n'
     with pytest.raises(ValueError, match="Nuke"):
         installer.codex_config(before, ROOT, tmp_path, 8187)
 
@@ -130,9 +130,9 @@ def test_package_preserves_existing_limits_and_custom_environment(tmp_path):
 def test_failed_junction_creation_does_not_leave_the_skill_path(tmp_path, monkeypatch):
     import _winapi
 
-    from fx_agent.install_config import install_junction
+    from omnidcc.install_config import install_junction
 
-    link = tmp_path / "skills" / "fx-workflow"
+    link = tmp_path / "skills" / "houdini-workflow"
 
     def partial_create(_target, stage):
         Path(stage).mkdir()
@@ -166,7 +166,7 @@ def test_install_and_failure_restore_original_files(tmp_path, monkeypatch, fail_
     write = Path.write_text
 
     def checked_write(path, *args, **kwargs):
-        if fail_write and path == packages / "fx-agent.json":
+        if fail_write and path == packages / "omnidcc.json":
             raise OSError("simulated package write failure")
         return write(path, *args, **kwargs)
 
@@ -188,15 +188,15 @@ def test_install_and_failure_restore_original_files(tmp_path, monkeypatch, fail_
             else:
                 assert config.read_text(encoding="utf-8") == original
             assert old.read_text(encoding="utf-8") == '{"env": []}'
-            assert not (packages / "fx-agent.json").exists()
-            assert not os.path.lexists(home / ".agents/skills/fx-workflow")
+            assert not (packages / "omnidcc.json").exists()
+            assert not os.path.lexists(home / ".agents/skills/houdini-workflow")
         else:
             installer.main()
             assert not old.exists()
-            assert (packages / "fx-agent.json").exists()
-            assert (home / ".agents/skills/fx-workflow").resolve() == ROOT / "skills/fx-workflow"
-            assert (home / ".agents/skills/fx-learning").resolve() == ROOT / "skills/fx-learning"
-            assert not os.path.lexists(home / ".agents/skills/fx-project-learn")
+            assert (packages / "omnidcc.json").exists()
+            assert (home / ".agents/skills/houdini-workflow").resolve() == ROOT / "skills/houdini-workflow"
+            assert (home / ".agents/skills/omnidcc-learning").resolve() == ROOT / "skills/omnidcc-learning"
+            assert not os.path.lexists(home / ".agents/skills/omnidcc-project-learn")
             installer.main()  # Reinstall uses the same targets without duplicating tools.
     finally:
         for name in installer.discover_skills(ROOT):
@@ -209,17 +209,17 @@ def test_install_and_failure_restore_original_files(tmp_path, monkeypatch, fail_
 def test_upgrade_retires_obsolete_repo_skill_junction_and_keeps_unrelated_skills(
     tmp_path, monkeypatch
 ):
-    from fx_agent.install_config import install_junction
+    from omnidcc.install_config import install_junction
 
     # 1. Verify dangling junction detection on an isolated fake repo (target deleted after linking).
     fake_repo_skills = tmp_path / "fake_repo/skills"
-    deleted_target = fake_repo_skills / "fx-project-learn"
+    deleted_target = fake_repo_skills / "omnidcc-project-learn"
     deleted_target.mkdir(parents=True)
-    dangling = tmp_path / "dangling_skills/fx-project-learn"
+    dangling = tmp_path / "dangling_skills/omnidcc-project-learn"
     install_junction(dangling, deleted_target)
     deleted_target.rmdir()
     try:
-        assert installer.obsolete_skill_links(dangling.parent, fake_repo_skills, {"fx-workflow"}) == [
+        assert installer.obsolete_skill_links(dangling.parent, fake_repo_skills, {"houdini-workflow"}) == [
             dangling
         ]
     finally:
@@ -229,10 +229,10 @@ def test_upgrade_retires_obsolete_repo_skill_junction_and_keeps_unrelated_skills
     # 2. Verify preview preserves and --apply removes obsolete repo junctions without touching others.
     home = tmp_path / "home"
     skills_root = home / ".agents/skills"
-    obsolete = skills_root / "fx-project-learn"
+    obsolete = skills_root / "omnidcc-project-learn"
     unrelated = skills_root / "custom-other-skill"
     unrelated.mkdir(parents=True)
-    install_junction(obsolete, ROOT / "skills/fx-workflow")
+    install_junction(obsolete, ROOT / "skills/houdini-workflow")
 
     pref = home / "houdini22.0"
     (pref / "packages").mkdir(parents=True)

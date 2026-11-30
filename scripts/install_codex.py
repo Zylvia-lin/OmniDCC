@@ -9,9 +9,9 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from fx_agent.config import DEFAULT_HOUDINI_PORT, configured_data_root, data_root
-from fx_agent.houdini_runtime import prepare_runtime, runtime_path, upstream_plugin
-from fx_agent.install_config import HOUDINI_ENVIRONMENT, install_junction, replace_servers
+from omnidcc.config import DEFAULT_HOUDINI_PORT, configured_data_root, data_root
+from omnidcc.houdini_runtime import prepare_runtime, runtime_path, upstream_plugin
+from omnidcc.install_config import HOUDINI_ENVIRONMENT, install_junction, replace_servers
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,7 +57,7 @@ def obsolete_skill_links(skills_root: Path, repo_skills: Path, valid_names: set[
 def codex_config(original: str, root: Path, data: Path, port: int) -> str:
     """Replace only the two FX server tables; reject unsupported TOML layouts."""
     servers = tomllib.loads(original).get("mcp_servers", {})
-    nuke_args = servers.get("fx-nuke", {}).get("args", [])
+    nuke_args = servers.get("omnidcc-nuke", {}).get("args", [])
     if isinstance(nuke_args, list):
         nuke_port = ""
         for index, argument in enumerate(nuke_args):
@@ -71,25 +71,25 @@ def codex_config(original: str, root: Path, data: Path, port: int) -> str:
     def quote(value: Path) -> str:
         return json.dumps(str(value), ensure_ascii=False)  # TOML basic strings
 
-    block = f'''[mcp_servers.fx-agent]
+    block = f'''[mcp_servers.omnidcc-houdini]
 command = {quote(root / ".venv/Scripts/python.exe")}
-args = ["-m", "fx_agent"]
+args = ["-m", "omnidcc"]
 startup_timeout_sec = 30
 tool_timeout_sec = 3600
 
-[mcp_servers.fx-agent.env]
+[mcp_servers.omnidcc-houdini.env]
 HOUDINI_HOST = "127.0.0.1"
 HOUDINI_PORT = "{port}"
-FX_AGENT_DATA_ROOT = {quote(data)}
+OMNIDCC_DATA_ROOT = {quote(data)}
 FXHOUDINIMCP_AUTO_LAYOUT = "0"
 NO_PROXY = "localhost,127.0.0.1,::1"
 PYTHONUTF8 = "1"
 '''
-    previous_env = servers.get("fx-agent", {}).get("env", {})
+    previous_env = servers.get("omnidcc-houdini", {}).get("env", {})
     for name in HOUDINI_ENVIRONMENT:
         if name in previous_env:
             block += f"{name} = {json.dumps(previous_env[name], ensure_ascii=False)}\n"
-    return replace_servers(original, {"fxhoudini", "fx-agent"}, block)
+    return replace_servers(original, {"fxhoudini", "omnidcc-houdini"}, block)
 
 
 def houdini_package(port: int, existing: Path | None = None) -> str:
@@ -141,7 +141,7 @@ def main() -> None:
     args.data_root = configured_data_root(str(args.data_root))
     config = Path.home() / ".codex/config.toml"
     old_package = pref / "packages/fxhoudinimcp.json"
-    package = pref / "packages/fx-agent.json"
+    package = pref / "packages/omnidcc.json"
     original = config.read_text(encoding="utf-8") if config.exists() else ""
     writes = {
         config: codex_config(original, ROOT, args.data_root, args.port),
@@ -184,7 +184,7 @@ def main() -> None:
     # Reinstalling never edits the dependency or an already-running runtime.
     prepare_runtime(ROOT, upstream_plugin())
     # Backups stay local and may contain private settings. Never print their contents.
-    backup = Path.home() / ".fx-agent-install-backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    backup = Path.home() / ".omnidcc-install-backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup.mkdir(parents=True)
     touched = [*writes, old_package]
     snapshots = {}

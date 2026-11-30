@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from fx_agent.houdini_runtime import STARTUP, prepare_runtime, runtime_path
+from omnidcc.houdini_runtime import STARTUP, prepare_runtime, runtime_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def startup():
     spec = importlib.util.spec_from_file_location(
-        "fx_startup_test", ROOT / "integrations/houdini/startup/startup.py"
+        "omnidcc_startup_test", ROOT / "integrations/houdini/startup/startup.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

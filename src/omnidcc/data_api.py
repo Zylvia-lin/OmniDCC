@@ -5,24 +5,24 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from fx_agent.baselines import sync_baselines
-from fx_agent.config import data_root, database_path
-from fx_agent.dream import DreamAction
-from fx_agent.handoff import RenderIssue, RenderIssues
-from fx_agent.learning import Feedback, LearningStore, UserRule
-from fx_agent.memory import Experience, MemoryStore
-from fx_agent.module_guides import ModuleGuides, refresh_guides
-from fx_agent.modules import module_catalog, require_classified_modules
-from fx_agent.production_rules import production_rules
-from fx_agent.store import Store, compact, scope_id
-from fx_agent.task_gates import TaskGates
+from omnidcc.baselines import sync_baselines
+from omnidcc.config import data_root, database_path
+from omnidcc.dream import DreamAction
+from omnidcc.handoff import RenderIssue, RenderIssues
+from omnidcc.learning import Feedback, LearningStore, UserRule
+from omnidcc.memory import Experience, MemoryStore
+from omnidcc.module_guides import ModuleGuides, refresh_guides
+from omnidcc.modules import module_catalog, require_classified_modules
+from omnidcc.production_rules import production_rules
+from omnidcc.store import Store, compact, scope_id
+from omnidcc.task_gates import TaskGates
 
 RULES_PAGINATION_ERROR = (
     "max_chars must be 1024..12000 and offset must be >= 0; paginate using next_offset"
 )
 
 
-async def fx_sync_module_baselines() -> dict:
+async def omnidcc_sync_module_baselines() -> dict:
     """Synchronize current upstream rules and project workflows in data/baselines.
 
     Preserves source files; adds, updates and removes current baseline files
@@ -33,7 +33,7 @@ async def fx_sync_module_baselines() -> dict:
     return await asyncio.to_thread(sync_baselines, data_root())
 
 
-async def fx_get_module_catalog(software: Literal["houdini", "nuke", "maya"] = "houdini") -> dict:
+async def omnidcc_get_module_catalog(software: Literal["houdini", "nuke", "maya"] = "houdini") -> dict:
     """List functional memory tags and upstream guide topics, not guide full texts.
 
     Houdini baselines remain in get_workflow_guide; select only the relevant
@@ -42,7 +42,7 @@ async def fx_get_module_catalog(software: Literal["houdini", "nuke", "maya"] = "
     return module_catalog(software)
 
 
-async def fx_get_module_knowledge(
+async def omnidcc_get_module_knowledge(
     project_id: str = "",
     module: str = "",
     software: Literal["houdini", "nuke", "maya"] = "houdini",
@@ -60,7 +60,7 @@ async def fx_get_module_knowledge(
     )
 
 
-async def fx_refresh_module_guides(project_id: str = "") -> dict:
+async def omnidcc_refresh_module_guides(project_id: str = "") -> dict:
     """Rebuild global module MDs; preserve text outside managed sections.
 
     pending_rebuild means the SQLite learning record remains saved, but
@@ -69,7 +69,7 @@ async def fx_refresh_module_guides(project_id: str = "") -> dict:
     return await asyncio.to_thread(lambda: refresh_guides(data_root(), project_id))
 
 
-async def fx_get_production_rules(
+async def omnidcc_get_production_rules(
     project_id: str = "",
     max_chars: Annotated[
         int,
@@ -108,7 +108,7 @@ async def fx_get_production_rules(
     )
 
 
-async def fx_save_checkpoint(
+async def omnidcc_save_checkpoint(
     project_id: str,
     shot_id: str,
     summary: str,
@@ -134,7 +134,7 @@ async def fx_save_checkpoint(
     )
 
 
-async def fx_get_checkpoint(
+async def omnidcc_get_checkpoint(
     project_id: str, shot_id: str, software: Literal["houdini", "nuke", "maya"] = "houdini"
 ) -> dict:
     """Read complete saved progress for a shot; recheck the live scene before editing."""
@@ -144,7 +144,7 @@ async def fx_get_checkpoint(
     return {"checkpoint": checkpoint, "requires_live_verification": True}
 
 
-async def fx_get_context(
+async def omnidcc_get_context(
     project_id: str,
     shot_id: str,
     since_hash: str = "",
@@ -153,7 +153,7 @@ async def fx_get_context(
 ) -> dict:
     """Get saved progress within a JSON character budget; matching hash omits repeats.
 
-    Fetch fx_get_checkpoint for details omitted by the budget. Not a live
+    Fetch omnidcc_get_checkpoint for details omitted by the budget. Not a live
     scene check and not an exact tokenizer budget.
     """
     return await asyncio.to_thread(
@@ -161,23 +161,23 @@ async def fx_get_context(
     )
 
 
-async def fx_submit_experience(experience: Experience, fx_task_id: str = "") -> dict:
+async def omnidcc_submit_experience(experience: Experience, omnidcc_task_id: str = "") -> dict:
     """Admit a project-agnostic, text-only reusable experience with explicit provenance.
 
     Do not include local/UNC paths or archive project files/textures. Explicit user
     statements and observations linked to a verified production task with accepted
     user feedback enter active recall and refresh module guides. Other observations
     and inferences stay candidates.
-    Choose specific modules for this lesson from fx_get_module_catalog.
+    Choose specific modules for this lesson from omnidcc_get_module_catalog.
     To correct an old entry, submit a distinct explicit user statement with supersedes.
     """
     require_classified_modules(experience.modules)
     return await asyncio.to_thread(
-        lambda: MemoryStore(data_root()).submit(_task_id=fx_task_id, **experience.model_dump())
+        lambda: MemoryStore(data_root()).submit(_task_id=omnidcc_task_id, **experience.model_dump())
     )
 
 
-async def fx_search_memory(
+async def omnidcc_search_memory(
     project_id: str = "",
     query: str = "",
     shot_id: str = "",
@@ -192,7 +192,7 @@ async def fx_search_memory(
     """First lookup for FX questions. Search internal experience without a live DCC session.
 
     Search by software, module and symptom or technical term. If a full sentence
-    has no applicable match, retry focused terms. Read applicable hits with fx_get_memory.
+    has no applicable match, retry focused terms. Read applicable hits with omnidcc_get_memory.
     Prefer applicable internal experience over external search results.
     Project identifies context only; reusable knowledge crosses projects.
     Superseded entries never appear. Candidates are opt-in.
@@ -213,12 +213,12 @@ async def fx_search_memory(
     )
 
 
-async def fx_get_memory(memory_id: str, project_id: str = "") -> dict:
+async def omnidcc_get_memory(memory_id: str, project_id: str = "") -> dict:
     """Expand one global text-only memory's method, conditions and provenance."""
     return await asyncio.to_thread(lambda: MemoryStore(data_root()).get(memory_id, project_id))
 
 
-async def fx_record_user_rule(rule: UserRule) -> dict:
+async def omnidcc_record_user_rule(rule: UserRule) -> dict:
     """Persist an explicit dialogue requirement with exact quote, scope and revision.
 
     Do not label inferred preferences as user statements. Global scope is
@@ -229,7 +229,7 @@ async def fx_record_user_rule(rule: UserRule) -> dict:
     )
 
 
-async def fx_get_user_rule(
+async def omnidcc_get_user_rule(
     rule_key: str, scope: str = "global", project_id: str = "", revision: int = 0
 ) -> dict:
     """Expand one exact user rule with its full quote; revision=0 reads the latest.
@@ -242,7 +242,7 @@ async def fx_get_user_rule(
     )
 
 
-async def fx_record_feedback(feedback: Feedback, fx_task_id: str = "") -> dict:
+async def omnidcc_record_feedback(feedback: Feedback, omnidcc_task_id: str = "") -> dict:
     """Keep the user's correction, change, reasoning and observed result as text history.
 
     Pending/improved/failed attempts are not successful workflow memories.
@@ -251,14 +251,14 @@ async def fx_record_feedback(feedback: Feedback, fx_task_id: str = "") -> dict:
     Choose modules based on the technique actually changed.
     """
     require_classified_modules(feedback.modules)
-    if feedback.outcome == "accepted" and not fx_task_id:
-        raise ValueError("Accepted feedback requires fx_task_id for a verified production task")
+    if feedback.outcome == "accepted" and not omnidcc_task_id:
+        raise ValueError("Accepted feedback requires omnidcc_task_id for a verified production task")
     return await asyncio.to_thread(
-        lambda: LearningStore(data_root()).record_feedback(_task_id=fx_task_id, **feedback.model_dump())
+        lambda: LearningStore(data_root()).record_feedback(_task_id=omnidcc_task_id, **feedback.model_dump())
     )
 
 
-async def fx_get_learning_history(
+async def omnidcc_get_learning_history(
     project_id: str,
     shot_id: str,
     effect_type: str = "",
@@ -270,7 +270,7 @@ async def fx_get_learning_history(
     """Read scoped correction history within a character budget, newest first.
 
     Continue with next_cursor as before_cursor when truncated. Cards marked
-    detail_required need fx_get_feedback before distilling a final method.
+    detail_required need omnidcc_get_feedback before distilling a final method.
     """
     return await asyncio.to_thread(
         lambda: LearningStore(data_root()).history(
@@ -279,14 +279,14 @@ async def fx_get_learning_history(
     )
 
 
-async def fx_get_feedback(feedback_id: str, project_id: str) -> dict:
+async def omnidcc_get_feedback(feedback_id: str, project_id: str) -> dict:
     """Expand one feedback record's complete quote, changes and result within scope."""
     return await asyncio.to_thread(
         lambda: LearningStore(data_root()).get_feedback(feedback_id, project_id)
     )
 
 
-async def fx_finalize_learning(
+async def omnidcc_finalize_learning(
     feedback_id: str,
     project_id: str,
     method: str,
@@ -310,7 +310,7 @@ async def fx_finalize_learning(
     )
 
 
-async def fx_dream_memory(
+async def omnidcc_dream_memory(
     project_id: str = "",
     mode: str = "preview",
     expected_snapshot: str = "",
@@ -342,12 +342,12 @@ async def fx_dream_memory(
     )
 
 
-async def fx_undo_dream(run_id: str) -> dict:
+async def omnidcc_undo_dream(run_id: str) -> dict:
     """Undo an unchanged Dream result; refuse to overwrite subsequent knowledge changes."""
     return await asyncio.to_thread(lambda: LearningStore(data_root()).undo_dream(run_id))
 
 
-async def fx_get_dream_runs(run_id: str = "", offset: int = 0, limit: int = 10) -> dict:
+async def omnidcc_get_dream_runs(run_id: str = "", offset: int = 0, limit: int = 10) -> dict:
     """List Dream progress cursors or expand one run's actions and provenance."""
     import json
 
@@ -394,19 +394,19 @@ async def fx_get_dream_runs(run_id: str = "", offset: int = 0, limit: int = 10) 
     return await asyncio.to_thread(read)
 
 
-async def fx_report_render_issue(issue: RenderIssue) -> dict:
+async def omnidcc_report_render_issue(issue: RenderIssue) -> dict:
     """Record Nuke-observed render input problems; does not launch Houdini or render."""
     return await asyncio.to_thread(lambda: RenderIssues(data_root()).report(**issue.model_dump()))
 
 
-async def fx_get_render_issue(issue_id: str, project_id: str, revision: int = 0) -> dict:
+async def omnidcc_get_render_issue(issue_id: str, project_id: str, revision: int = 0) -> dict:
     """Read one revision (0=latest) and up to 20 compact history summaries."""
     return await asyncio.to_thread(
         lambda: RenderIssues(data_root()).get(issue_id, project_id, revision)
     )
 
 
-async def fx_list_render_issues(
+async def omnidcc_list_render_issues(
     project_id: str,
     shot_id: str,
     max_chars: int = 3000,
@@ -421,7 +421,7 @@ async def fx_list_render_issues(
     )
 
 
-async def fx_update_render_issue(
+async def omnidcc_update_render_issue(
     issue_id: str,
     project_id: str,
     actor: Literal["houdini", "nuke"],
@@ -438,11 +438,11 @@ async def fx_update_render_issue(
     )
 
 
-async def fx_get_host_workflow(
+async def omnidcc_get_host_workflow(
     software: Literal["houdini", "nuke", "maya"] = "houdini",
 ) -> dict:
-    """Read the full FX Agent workflow for the selected DCC before production."""
-    from fx_agent.workflow import HOST_WORKFLOW_INSTRUCTIONS
+    """Read the full OmniDCC workflow for the selected DCC before production."""
+    from omnidcc.workflow import HOST_WORKFLOW_INSTRUCTIONS
 
     result = {"software": software, "workflow": HOST_WORKFLOW_INSTRUCTIONS}
     if software == "houdini":
@@ -461,7 +461,7 @@ def brief_task_state(gates: TaskGates, task_id: str) -> dict:
     }
 
 
-async def fx_prepare_task_brief(
+async def omnidcc_prepare_task_brief(
     task_id: str,
     query: str = "",
     include_candidates: bool = False,
@@ -524,12 +524,12 @@ async def fx_prepare_task_brief(
             if not include("production_rules", merged):
                 break
             rules = merged
-            observe("fx_get_production_rules", rule_args | {"offset": offset}, page)
+            observe("omnidcc_get_production_rules", rule_args | {"offset": offset}, page)
             if not page["omitted_rules"] or page["next_offset"] <= offset:
                 break
             offset = page["next_offset"]
         if rules is None or rules["omitted_rules"]:
-            deferred.append("fx_get_production_rules")
+            deferred.append("omnidcc_get_production_rules")
         expanded = []
         for rule in (rules or {}).get("user_rules", []):
             if not rule.get("detail_required"):
@@ -543,9 +543,9 @@ async def fx_prepare_task_brief(
             full = learning.get_rule(**args)
             if include("expanded_user_rules", expanded + [full]):
                 expanded.append(full)
-                observe("fx_get_user_rule", args, full)
-            elif "fx_get_user_rule" not in deferred:
-                deferred.append("fx_get_user_rule")
+                observe("omnidcc_get_user_rule", args, full)
+            elif "omnidcc_get_user_rule" not in deferred:
+                deferred.append("omnidcc_get_user_rule")
 
         guides = ModuleGuides(root)
         module_knowledge = {}
@@ -555,13 +555,13 @@ async def fx_prepare_task_brief(
             guide = guides.get(project_id, mod, software, per_module_budget, 0)
             if include("module_knowledge", module_knowledge | {mod: guide}):
                 module_knowledge[mod] = guide
-                observe("fx_get_module_knowledge", rule_args | {"module": mod, "offset": 0}, guide)
+                observe("omnidcc_get_module_knowledge", rule_args | {"module": mod, "offset": 0}, guide)
                 if guide.get("truncated"):
                     truncated_modules.append(mod)
             else:
                 truncated_modules.append(mod)
         if truncated_modules:
-            deferred.append("fx_get_module_knowledge")
+            deferred.append("omnidcc_get_module_knowledge")
 
         mem_store = MemoryStore(root)
         primary_mod = modules[0] if len(modules) == 1 else ""
@@ -575,15 +575,15 @@ async def fx_prepare_task_brief(
 
         args, memories = search(primary_mod, include_candidates)
         if include("memory_matches", memories):
-            observe("fx_search_memory", args, memories)
+            observe("omnidcc_search_memory", args, memories)
             if not include_candidates and memories.get("reference_hint", {}).get("has_matches"):
                 args, candidates = search(primary_mod, True)
                 if include("candidate_memories", candidates):
-                    observe("fx_search_memory", args, candidates)
+                    observe("omnidcc_search_memory", args, candidates)
                 else:
-                    deferred.append("fx_search_memory")
+                    deferred.append("omnidcc_search_memory")
         else:
-            deferred.append("fx_search_memory")
+            deferred.append("omnidcc_search_memory")
         module_matches = {}
         for mod in truncated_modules:
             if mod == primary_mod:
@@ -591,12 +591,12 @@ async def fx_prepare_task_brief(
             args, matches = search(mod, include_candidates, 3)
             if include("module_memory_matches", module_matches | {mod: matches}):
                 module_matches[mod] = matches
-                observe("fx_search_memory", args, matches)
-        include("template_library_hint", "需要现成工程时调用 fx_search_published_templates。")
+                observe("omnidcc_search_memory", args, matches)
+        include("template_library_hint", "需要现成工程时调用 omnidcc_search_published_templates。")
 
         context = Store(root).get_context(project_id, shot_id, "", min(2000, max(768, max_chars // 8)), software)
         if not include("context", context):
-            deferred.append("fx_get_context")
+            deferred.append("omnidcc_get_context")
         if deferred:
             brief["deferred_reads"] = deferred
         for tool, args, result in receipts:
@@ -609,5 +609,5 @@ async def fx_prepare_task_brief(
 
 def shared_functions():
     return [
-        value for name, value in globals().items() if name.startswith("fx_") and callable(value)
+        value for name, value in globals().items() if name.startswith("omnidcc_") and callable(value)
     ]

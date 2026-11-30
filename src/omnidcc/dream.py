@@ -7,10 +7,10 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from fx_agent.memory import Experience, usable_sql
-from fx_agent.module_guides import refresh_guides
-from fx_agent.modules import normalize_modules, require_classified_modules
-from fx_agent.store import compact
+from omnidcc.memory import Experience, usable_sql
+from omnidcc.module_guides import refresh_guides
+from omnidcc.modules import normalize_modules, require_classified_modules
+from omnidcc.store import compact
 
 
 class DreamAction(BaseModel):
@@ -41,7 +41,7 @@ def _plan(db, cursor, limit, software, module):
         clauses.append("COALESCE(json_extract(payload,'$.software'),'houdini')=?")
         params.append(software)
     if module:
-        from fx_agent.modules import MODULE_MATCH_SQL
+        from omnidcc.modules import MODULE_MATCH_SQL
 
         if not software:
             raise ValueError("Module requires software")

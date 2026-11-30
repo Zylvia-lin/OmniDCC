@@ -9,12 +9,12 @@ from unittest.mock import Mock
 
 def test_native_menu_reflects_service_start_stop_and_cleans_up(monkeypatch):
     menus, items = {"unrelatedMenu"}, {}
-    bridge = types.ModuleType("fx_maya_bridge")
+    bridge = types.ModuleType("omnidcc_maya_bridge")
     bridge._bridge = None
     bridge.identity = lambda port: {"port": port, "pid": 123, "session_id": "stable"}
     bridge.start = Mock(side_effect=lambda: setattr(bridge, "_bridge", types.SimpleNamespace(port=18770, running=True)))
     bridge.stop = Mock(side_effect=lambda: setattr(bridge, "_bridge", None))
-    monkeypatch.setitem(sys.modules, "fx_maya_bridge", bridge)
+    monkeypatch.setitem(sys.modules, "omnidcc_maya_bridge", bridge)
 
     def menu(name, **kwargs):
         if kwargs.get("exists"):
@@ -31,7 +31,7 @@ def test_native_menu_reflects_service_start_stop_and_cleans_up(monkeypatch):
                                      about=lambda **kw: False, confirmDialog=Mock())
     maya.mel = types.SimpleNamespace(eval=Mock(return_value="MayaWindow"))
     monkeypatch.setitem(sys.modules, "maya", maya)
-    path = Path(__file__).resolve().parents[1] / "integrations/maya/shared/fx_maya_bridge/ui.py"
+    path = Path(__file__).resolve().parents[1] / "integrations/maya/shared/omnidcc_maya_bridge/ui.py"
     spec = importlib.util.spec_from_file_location("maya_ui_test", path)
     ui = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ui)

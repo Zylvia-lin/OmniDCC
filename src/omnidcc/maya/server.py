@@ -1,4 +1,4 @@
-"""FX Maya stdio MCP. Each process owns its selected session independently."""
+"""OmniDCC Maya stdio MCP. Each process owns its selected session independently."""
 
 import argparse
 import asyncio
@@ -10,14 +10,14 @@ from typing import Literal
 
 from mcp.server.fastmcp import FastMCP
 
-from fx_agent.config import data_root, session_root
-from fx_agent.data_api import shared_functions
-from fx_agent.maya.client import DEFAULT_PORTS, MayaConnection, discover, validate_port
-from fx_agent.maya.launcher import start_maya as launch_maya
-from fx_agent.task_tools import GATE_TOOLS, install_task_gates
-from fx_agent.tool_profiles import apply_tool_profile
-from fx_agent.vfx_catalog import fx_search_published_templates
-from fx_agent.workflow import HOST_STARTUP_INSTRUCTIONS
+from omnidcc.config import data_root, session_root
+from omnidcc.data_api import shared_functions
+from omnidcc.maya.client import DEFAULT_PORTS, MayaConnection, discover, validate_port
+from omnidcc.maya.launcher import start_maya as launch_maya
+from omnidcc.task_tools import GATE_TOOLS, install_task_gates
+from omnidcc.tool_profiles import apply_tool_profile
+from omnidcc.vfx_catalog import omnidcc_search_published_templates
+from omnidcc.workflow import HOST_STARTUP_INSTRUCTIONS
 
 Renderer = Literal["arnold", "redshift"]
 
@@ -29,24 +29,24 @@ def register_shared_tools(mcp):
     tool profiles and installs its own Maya task gate.
     """
     excluded = GATE_TOOLS | {
-        "fx_status",
-        "fx_check_production_path",
-        "fx_report_render_issue",
-        "fx_get_render_issue",
-        "fx_list_render_issues",
-        "fx_update_render_issue",
+        "omnidcc_status",
+        "omnidcc_check_production_path",
+        "omnidcc_report_render_issue",
+        "omnidcc_get_render_issue",
+        "omnidcc_list_render_issues",
+        "omnidcc_update_render_issue",
     }
     for function in shared_functions():
-        if function.__name__ not in excluded and not function.__name__.startswith("fx_render_view_"):
+        if function.__name__ not in excluded and not function.__name__.startswith("omnidcc_render_view_"):
             mcp.tool()(function)
-    mcp.tool()(fx_search_published_templates)
+    mcp.tool()(omnidcc_search_published_templates)
 
 
 def build_server(connection=None, ports=DEFAULT_PORTS):
     connection = connection or MayaConnection()
     render_connection = ContextVar("maya_render_connection", default=None)
     mcp = FastMCP(
-        "fx-maya",
+        "omnidcc-maya",
         instructions=HOST_STARTUP_INSTRUCTIONS + "显式选择 Maya 会话。超时先查现场，再决定后续动作。",
     )
     register_shared_tools(mcp)
@@ -166,7 +166,7 @@ def build_server(connection=None, ports=DEFAULT_PORTS):
         """Last resort, scene-write gated. Set result to a JSON value. Return stdout/stderr even for code errors. Uses target Maya's Python dialect."""
         return connection.send("execute_python", {"code": code}, timeout)
 
-    if os.getenv("FX_MAYA_ENABLE_PYTHON") == "1":
+    if os.getenv("OMNIDCC_MAYA_ENABLE_PYTHON") == "1":
         mcp.tool()(execute_maya_python)
 
     @mcp.tool()
@@ -198,7 +198,7 @@ def build_server(connection=None, ports=DEFAULT_PORTS):
     async def serialized(name, arguments, *args, **kwargs):
         # Bind before the task gate checks the target. Selection can then change
         # without diverting the render, and polling does not hold the server lock.
-        if name == "render_maya_frame" and arguments.get("fx_task_id"):
+        if name == "render_maya_frame" and arguments.get("omnidcc_task_id"):
             pinned = await asyncio.to_thread(connection.pinned)
             token = render_connection.set(pinned)
             try:
@@ -214,7 +214,7 @@ def build_server(connection=None, ports=DEFAULT_PORTS):
 
 
 def main():
-    from fx_agent.shared_knowledge import prepare_local_data
+    from omnidcc.shared_knowledge import prepare_local_data
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ports", type=int, nargs="+", default=list(DEFAULT_PORTS))

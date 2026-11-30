@@ -2,10 +2,10 @@
 
 import pytest
 
-from fx_agent.memory import MemoryStore
-from fx_agent.modules import module_catalog
-from fx_agent.store import Store
-from fx_agent.task_gates import TaskGates, TaskSpec
+from omnidcc.memory import MemoryStore
+from omnidcc.modules import module_catalog
+from omnidcc.store import Store
+from omnidcc.task_gates import TaskGates, TaskSpec
 
 
 def test_maya_memories_and_checkpoints_keep_software_scopes(tmp_path):
@@ -66,9 +66,9 @@ def test_maya_catalog_and_task_gate(tmp_path):
 
 @pytest.mark.asyncio
 async def test_maya_mcp_registers_shared_tools_and_blocks_ungated_writes(tmp_path, monkeypatch):
-    from fx_agent.maya.server import build_server
+    from omnidcc.maya.server import build_server
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
 
     class Connection:
         target = None
@@ -76,21 +76,21 @@ async def test_maya_mcp_registers_shared_tools_and_blocks_ungated_writes(tmp_pat
         def send(self, *args):
             raise AssertionError("Ungated operation must not reach Maya")
 
-    monkeypatch.delenv("FX_MAYA_ENABLE_PYTHON", raising=False)
+    monkeypatch.delenv("OMNIDCC_MAYA_ENABLE_PYTHON", raising=False)
     default_tools = await build_server(Connection()).list_tools()
     assert "execute_maya_python" not in {tool.name for tool in default_tools}
-    monkeypatch.setenv("FX_MAYA_ENABLE_PYTHON", "1")
+    monkeypatch.setenv("OMNIDCC_MAYA_ENABLE_PYTHON", "1")
     server = build_server(Connection())
     tools = {tool.name: tool for tool in await server.list_tools()}
     for name in ("create_maya_light", "update_maya_light", "set_maya_hdri", "set_maya_light_link",
                  "execute_maya_python", "render_maya_frame", "save_scene", "load_scene"):
-        assert "fx_task_id" in tools[name].inputSchema["required"]
+        assert "omnidcc_task_id" in tools[name].inputSchema["required"]
         with pytest.raises(ValueError, match="Task gate"):
             await server._tool_manager.call_tool(name, {})
-    assert "fx_task_id" not in tools["connect_maya"].inputSchema.get("required", [])
+    assert "omnidcc_task_id" not in tools["connect_maya"].inputSchema.get("required", [])
     assert "start_maya" in tools
-    assert "fx_task_id" not in tools["start_maya"].inputSchema.get("required", [])
-    assert "fx_search_memory" in tools and "fx_finish_task" in tools
-    assert "create_node" not in tools and "fx_render_view_start" not in tools
-    schema = tools["fx_search_memory"].inputSchema
+    assert "omnidcc_task_id" not in tools["start_maya"].inputSchema.get("required", [])
+    assert "omnidcc_search_memory" in tools and "omnidcc_finish_task" in tools
+    assert "create_node" not in tools and "omnidcc_render_view_start" not in tools
+    schema = tools["omnidcc_search_memory"].inputSchema
     assert "maya" in schema["properties"]["software"]["enum"]

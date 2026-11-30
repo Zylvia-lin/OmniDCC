@@ -22,9 +22,9 @@ def test_bridge_returns_main_thread_values_and_retains_errors(monkeypatch):
         NukeMCPServer=OriginalBridge,
         _get_nuke=lambda: host,
     )
-    monkeypatch.setitem(sys.modules, "fx_agent_nuke_addon", vendor)
-    path = Path(__file__).resolve().parents[1] / "integrations/nuke/fx_agent_nuke.py"
-    spec = importlib.util.spec_from_file_location("fx_agent_nuke_test", path)
+    monkeypatch.setitem(sys.modules, "omnidcc_nuke_addon", vendor)
+    path = Path(__file__).resolve().parents[1] / "integrations/nuke/omnidcc_nuke.py"
+    spec = importlib.util.spec_from_file_location("omnidcc_nuke_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     bridge = OriginalBridge()

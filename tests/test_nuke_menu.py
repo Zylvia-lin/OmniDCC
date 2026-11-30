@@ -79,15 +79,15 @@ def environment(monkeypatch, tmp_path):
         _handshake_data=lambda: {"pid": 1, "nuke_version": "15.2v1"},
         _get_nuke=lambda: host,
         _panel=None,
-        _fx_agent_timer=Mock(),
+        _omnidcc_timer=Mock(),
         Qt=SimpleNamespace(QueuedConnection=2),
         NukeMCPPanel=Mock(side_effect=AssertionError("Popup must never be created")),
     )
-    monkeypatch.setitem(sys.modules, "fx_agent_nuke_addon", addon)
-    monkeypatch.setitem(sys.modules, "fx_agent_nuke_viewer", SimpleNamespace(install=Mock()))
-    monkeypatch.setitem(sys.modules, "fx_agent_nuke_graph", SimpleNamespace(install=Mock()))
-    path = Path(__file__).resolve().parents[1] / "integrations/nuke/fx_agent_nuke.py"
-    spec = importlib.util.spec_from_file_location("fx_nuke_menu_test", path)
+    monkeypatch.setitem(sys.modules, "omnidcc_nuke_addon", addon)
+    monkeypatch.setitem(sys.modules, "omnidcc_nuke_viewer", SimpleNamespace(install=Mock()))
+    monkeypatch.setitem(sys.modules, "omnidcc_nuke_graph", SimpleNamespace(install=Mock()))
+    path = Path(__file__).resolve().parents[1] / "integrations/nuke/omnidcc_nuke.py"
+    spec = importlib.util.spec_from_file_location("omnidcc_nuke_menu_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, "reload_module", lambda value: value)
@@ -101,7 +101,7 @@ def test_auto_start_menu_controls_and_original_terminal_logging(environment, mon
     monkeypatch.setattr(sys, "stdout", redirected)
     module.start()
     menu = root.menus["MCP Server"]
-    server = addon._fx_agent_server
+    server = addon._omnidcc_server
     assert any("Running" in label and "8187" in label for label in menu.commands)
     assert menu.commands["Start"].setEnabled.call_args.args == (False,)
     addon.NukeMCPPanel.assert_not_called()
@@ -109,7 +109,7 @@ def test_auto_start_menu_controls_and_original_terminal_logging(environment, mon
     assert len(addon.NukeMCPServer.instances) == 1
     server.on_log.connect.assert_called_once()
     server.on_log.connect.call_args.args[0]("Client connected")
-    assert "[FX Agent Nuke] Client connected" in terminal.getvalue()
+    assert "[OmniDCC Nuke] Client connected" in terminal.getvalue()
     assert redirected.getvalue() == ""
     host.tprint.assert_not_called()
     client = Mock()
@@ -120,7 +120,7 @@ def test_auto_start_menu_controls_and_original_terminal_logging(environment, mon
     assert any("Stopped" in label for label in menu.commands)
     assert menu.commands["Stop"].setEnabled.call_args.args == (False,)
     menu.commands["Start"].callback()
-    assert addon._fx_agent_server is not server
+    assert addon._omnidcc_server is not server
     assert any("Running" in label for label in menu.commands)
 
 
@@ -131,8 +131,8 @@ def test_menu_preserves_other_plugin_entries_and_reports_listener_failure(enviro
     module.start()
     assert "Other MCP" in existing.commands
     assert existing.clear_count == 0
-    own = existing.menus["FX Agent"]
-    addon._fx_agent_server._thread.alive = False
+    own = existing.menus["OmniDCC"]
+    addon._omnidcc_server._thread.alive = False
     module._refresh_menu()
     assert any("Error" in label for label in own.commands)
     assert own.commands["Start"].setEnabled.call_args.args == (True,)
@@ -142,14 +142,14 @@ def test_hot_reload_adopts_legacy_panel_without_stopping_its_server(environment)
     module, addon, _, _, _ = environment
     service = addon.NukeMCPServer(8187)
     service.start()
-    service._fx_session_id = "legacy"
+    service._omnidcc_session_id = "legacy"
     panel = SimpleNamespace(
         _port=8187, _server=service, _append_log=lambda msg: None, hide=Mock(), deleteLater=Mock()
     )
     addon._panel = panel
     module.start()
     assert addon._panel is None
-    assert addon._fx_agent_server is service and service._running
+    assert addon._omnidcc_server is service and service._running
     assert panel._server is None
     panel.hide.assert_called_once()
     panel.deleteLater.assert_called_once()
@@ -218,7 +218,7 @@ def test_stopped_server_rejects_queued_main_thread_operations(environment):
     module, addon, host, _, _ = environment
     host.executeInMainThreadWithResult = lambda callback, args: callback(*args)
     module.start()
-    server = addon._fx_agent_server
+    server = addon._omnidcc_server
     operation = Mock()
     module.stop()
     with pytest.raises(RuntimeError, match="stopped"):
@@ -244,7 +244,7 @@ def test_exclusive_listener_handles_client_and_cleans_up(environment):
 
     module, addon, _, _, _ = environment
     module.start()
-    server = addon._fx_agent_server
+    server = addon._omnidcc_server
     server.port = 0
     server._emit_log = Mock()
 
@@ -265,14 +265,14 @@ def test_exclusive_listener_handles_client_and_cleans_up(environment):
     server._serve()
     assert server._server_sock is None
     assert not server._running
-    assert not getattr(server, "_fx_error", False)
+    assert not getattr(server, "_omnidcc_error", False)
 
 
 def test_port_conflict_reports_error_instead_of_running(environment):
     module, addon, _, root, terminal = environment
     with module._open_listener(0) as owner:
         module.start(auto_port=False)
-        server = addon._fx_agent_server
+        server = addon._omnidcc_server
         server.port = owner.getsockname()[1]
         server._serve()
         server._thread.alive = False
@@ -288,7 +288,7 @@ def test_auto_port_preserves_owner_and_advertises_new_window(environment):
 
     module, addon, host, _, _ = environment
     module.start()
-    server = addon._fx_agent_server
+    server = addon._omnidcc_server
     with module._open_listener(0) as owner:
         server.port = owner.getsockname()[1]
         server._emit_log = Mock()
@@ -309,7 +309,7 @@ def test_auto_port_preserves_owner_and_advertises_new_window(environment):
         module._open_listener = open_and_connect
         server._serve()
         assert server.port > owner.getsockname()[1]
-        assert not getattr(server, "_fx_error", False)
+        assert not getattr(server, "_omnidcc_error", False)
     module._publish_session(addon, server, "Running")
     paths = list(module._session_directory().glob("*.json"))
     record = json.loads(paths[0].read_text(encoding="utf-8"))
@@ -323,7 +323,7 @@ def test_auto_port_preserves_owner_and_advertises_new_window(environment):
 def test_start_rebinds_timer_callback_after_reload(environment):
     module, addon, _, _, _ = environment
     module.start()
-    timer = addon._fx_agent_timer
+    timer = addon._omnidcc_timer
     timer.timeout.disconnect.assert_called_once()
     timer.timeout.connect.assert_called_once_with(module._refresh_menu)
     module.start()

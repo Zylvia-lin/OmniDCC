@@ -5,7 +5,7 @@ import os
 import uuid
 from importlib import import_module
 
-from fx_agent_nuke_compat import make_directory, remove_file, reserve_file
+from omnidcc_nuke_compat import make_directory, remove_file, reserve_file
 
 
 def _viewer(name):
@@ -20,9 +20,9 @@ def _viewer(name):
 
 
 def get_script_info(params):
-    import fx_agent_nuke_addon as addon
+    import omnidcc_nuke_addon as addon
 
-    result = addon._fx_original_script_info(params)
+    result = addon._omnidcc_original_script_info(params)
     fmt = addon._get_nuke().root().format()
     result["result"]["format"] = {
         "width": fmt.width(), "height": fmt.height(),
@@ -172,12 +172,12 @@ def _isfinite(value):
 
 
 def _capture_directory():
-    root = os.getenv("FX_AGENT_LOCAL_ROOT") or os.getenv("FX_AGENT_DATA_ROOT")
-    return os.path.join(root or os.path.expanduser('~/.fx-agent/cache'), 'screenshots', 'nuke')
+    root = os.getenv("OMNIDCC_LOCAL_ROOT") or os.getenv("OMNIDCC_DATA_ROOT")
+    return os.path.join(root or os.path.expanduser('~/.omnidcc/cache'), 'screenshots', 'nuke')
 
 
 def _image_size(path):
-    import fx_agent_nuke_addon as addon
+    import omnidcc_nuke_addon as addon
 
     qt_gui = import_module(addon.QObject.__module__.split(".")[0] + ".QtGui")
     image = qt_gui.QImage(path)
@@ -212,7 +212,7 @@ def capture_viewer(params):
 
 
 def _main_window():
-    import fx_agent_nuke_addon as addon
+    import omnidcc_nuke_addon as addon
 
     widgets = import_module(addon.QObject.__module__.split(".")[0] + ".QtWidgets")
     matches = [w for w in widgets.QApplication.topLevelWidgets() if w.objectName() == "NukeMainWindow"]
@@ -266,8 +266,8 @@ def frame_graph(params):
 
 
 def install(addon):
-    if not hasattr(addon, "_fx_original_script_info"):
-        addon._fx_original_script_info = addon.COMMANDS["get_script_info"]
+    if not hasattr(addon, "_omnidcc_original_script_info"):
+        addon._omnidcc_original_script_info = addon.COMMANDS["get_script_info"]
     addon.COMMANDS.update({
         "get_script_info": get_script_info,
         "get_nuke_viewer_state": get_viewer_state,

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from fx_agent.learning import LearningStore
-from fx_agent.module_guides import END, START, ModuleGuides
-from fx_agent.store import compact
+from omnidcc.learning import LearningStore
+from omnidcc.module_guides import END, START, ModuleGuides
+from omnidcc.store import compact
 
 
 @pytest.mark.parametrize("software", ["houdini", "maya", "nuke"])
@@ -126,7 +126,7 @@ def test_unclassified_and_shot_only_lessons_do_not_become_project_guidelines(tmp
 
 
 def test_malformed_managed_markers_are_preserved_and_reported(tmp_path):
-    from fx_agent.module_guides import START, refresh_guides
+    from omnidcc.module_guides import START, refresh_guides
 
     store, feedback = accepted(tmp_path)
     store.finalize(feedback["feedback_id"], "p", "有效方法", "原因", "条件")

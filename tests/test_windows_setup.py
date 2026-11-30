@@ -26,8 +26,8 @@ def run_ps(code):
         timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    marker = next(line for line in result.stdout.splitlines() if line.startswith("FX_TEST_JSON:"))
-    return json.loads(marker.removeprefix("FX_TEST_JSON:"))
+    marker = next(line for line in result.stdout.splitlines() if line.startswith("OMNIDCC_TEST_JSON:"))
+    return json.loads(marker.removeprefix("OMNIDCC_TEST_JSON:"))
 
 
 @pytest.fixture
@@ -52,16 +52,16 @@ def harness(paths, tail, *, fail_label=""):
     return f"""
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-. {quote(ROOT / "scripts/Install-FXAgent.ps1")}
-$global:FxTestCalls = New-Object System.Collections.Generic.List[object]
+. {quote(ROOT / "scripts/Install-OmniDCC.ps1")}
+$global:OmniDCCTestCalls = New-Object System.Collections.Generic.List[object]
 function Resolve-InstallerDependency {{ param($Name, $PackageId) return "C:/mock/$Name.exe" }}
-function Assert-FxPortAvailable {{ param($Port) }}
-function Invoke-FxChecked {{
+function Assert-OmniDCCPortAvailable {{ param($Port) }}
+function Invoke-OmniDCCChecked {{
     param($Executable, $Arguments, $Label)
-    $global:FxTestCalls.Add(@{{ label=$Label; exe=$Executable; argv=@($Arguments) }})
+    $global:OmniDCCTestCalls.Add(@{{ label=$Label; exe=$Executable; argv=@($Arguments) }})
     if ($Label -eq {quote(fail_label)}) {{ throw 'simulated child failure' }}
 }}
-$fxParams = @{{ AgentRoot={quote(root)}; HoudiniPrefDir={quote(pref)}; NukeExe={quote(nuke)}; UserProfileRoot={quote(root / "profile")} }}
+$omnidccParams = @{{ AgentRoot={quote(root)}; HoudiniPrefDir={quote(pref)}; NukeExe={quote(nuke)}; UserProfileRoot={quote(root / "profile")} }}
 {tail}
 """
 
@@ -71,8 +71,8 @@ def test_double_software_setup_uses_literal_paths_and_checks_before_apply(setup_
         harness(
             setup_paths,
             """
-Invoke-FxInstall @fxParams
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $global:FxTestCalls.ToArray() -Depth 5 -Compress))
+Invoke-OmniDCCInstall @omnidccParams
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $global:OmniDCCTestCalls.ToArray() -Depth 5 -Compress))
 """,
         )
     )
@@ -91,8 +91,8 @@ def test_plan_does_not_install_dependencies_or_call_python(setup_paths):
             setup_paths,
             """
 function Resolve-InstallerDependency { throw 'Plan attempted dependency installation' }
-Invoke-FxInstall @fxParams -Plan
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $global:FxTestCalls.ToArray() -Compress))
+Invoke-OmniDCCInstall @omnidccParams -Plan
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $global:OmniDCCTestCalls.ToArray() -Compress))
 """,
         )
     )
@@ -104,9 +104,9 @@ def test_child_failure_stops_later_install_steps(setup_paths):
         harness(
             setup_paths,
             """
-$fxError = ''
-try { Invoke-FxInstall @fxParams } catch { $fxError = $_.Exception.Message }
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject @{ error=$fxError; calls=$global:FxTestCalls.ToArray() } -Depth 5 -Compress))
+$omnidccError = ''
+try { Invoke-OmniDCCInstall @omnidccParams } catch { $omnidccError = $_.Exception.Message }
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject @{ error=$omnidccError; calls=$global:OmniDCCTestCalls.ToArray() } -Depth 5 -Compress))
 """,
             fail_label="准备Nuke桥接",
         )
@@ -120,8 +120,8 @@ def test_nuke_only_does_not_change_houdini_registration(setup_paths):
         harness(
             setup_paths,
             """
-Invoke-FxInstall @fxParams -Components Nuke
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $global:FxTestCalls.ToArray() -Depth 5 -Compress))
+Invoke-OmniDCCInstall @omnidccParams -Components Nuke
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $global:OmniDCCTestCalls.ToArray() -Depth 5 -Compress))
 """,
         )
     )
@@ -133,13 +133,13 @@ def test_default_upgrade_includes_maya_when_previously_installed(setup_paths):
     root, _, _ = setup_paths
     codex_cfg = root / "profile/.codex/config.toml"
     codex_cfg.parent.mkdir(parents=True, exist_ok=True)
-    codex_cfg.write_text('[mcp_servers.fx-maya]\ncommand = "python"\n', encoding="utf-8")
+    codex_cfg.write_text('[mcp_servers.omnidcc-maya]\ncommand = "python"\n', encoding="utf-8")
     calls = run_ps(
         harness(
             setup_paths,
             f"""
-Invoke-FxInstall @fxParams -MayaModulesDir {quote(root / "maya_modules")}
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $global:FxTestCalls.ToArray() -Depth 5 -Compress))
+Invoke-OmniDCCInstall @omnidccParams -MayaModulesDir {quote(root / "maya_modules")}
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $global:OmniDCCTestCalls.ToArray() -Depth 5 -Compress))
 """,
         )
     )
@@ -158,9 +158,9 @@ def test_discovery_uses_numeric_versions_including_nuke_patch(tmp_path):
         directory.mkdir()
         (directory / exe).write_bytes(b"fixture")
     result = run_ps(f"""
-. {quote(ROOT / "scripts/Install-FXAgent.ps1")}
-$fxFound = Find-FxNukeExecutable -Roots @({quote(tmp_path)})
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $fxFound -Compress))
+. {quote(ROOT / "scripts/Install-OmniDCC.ps1")}
+$omnidccFound = Find-OmniDCCNukeExecutable -Roots @({quote(tmp_path)})
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $omnidccFound -Compress))
 """)
     assert Path(result).parent.name == "Nuke15.2v10"
 
@@ -170,9 +170,9 @@ def test_conflicting_component_ports_stop_before_dependency_install(setup_paths)
         harness(
             setup_paths,
             """
-$fxError = ''
-try { Invoke-FxInstall @fxParams -NukePort 8186 } catch { $fxError = $_.Exception.Message }
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject @{ error=$fxError; calls=$global:FxTestCalls.ToArray() } -Depth 5 -Compress))
+$omnidccError = ''
+try { Invoke-OmniDCCInstall @omnidccParams -NukePort 8186 } catch { $omnidccError = $_.Exception.Message }
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject @{ error=$omnidccError; calls=$global:OmniDCCTestCalls.ToArray() } -Depth 5 -Compress))
 """,
         )
     )
@@ -182,21 +182,21 @@ Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject @{ error=$fxError; 
 
 def test_winget_bootstrap_uses_package_id_and_refreshes_lookup():
     result = run_ps(f"""
-. {quote(ROOT / "scripts/Install-FXAgent.ps1")}
-$global:FxInstalled = $false
-$global:FxBootstrap = @()
+. {quote(ROOT / "scripts/Install-OmniDCC.ps1")}
+$global:OmniDCCInstalled = $false
+$global:OmniDCCBootstrap = @()
 function Get-Command {{
     param($Name, $CommandType, $ErrorAction)
     if ($Name -eq 'winget.exe') {{ return [pscustomobject]@{{Source='C:/mock/winget.exe'}} }}
-    if ($global:FxInstalled) {{ return [pscustomobject]@{{Source='C:/mock/uv.exe'}} }}
+    if ($global:OmniDCCInstalled) {{ return [pscustomobject]@{{Source='C:/mock/uv.exe'}} }}
 }}
-function Invoke-FxChecked {{
+function Invoke-OmniDCCChecked {{
     param($Executable, $Arguments, $Label)
-    $global:FxBootstrap = $Arguments
-    $global:FxInstalled = $true
+    $global:OmniDCCBootstrap = $Arguments
+    $global:OmniDCCInstalled = $true
 }}
-$fxTool = Resolve-InstallerDependency -Name uv -PackageId astral-sh.uv
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject @{{ path=$fxTool; arguments=$global:FxBootstrap }} -Depth 4 -Compress))
+$omnidccTool = Resolve-InstallerDependency -Name uv -PackageId astral-sh.uv
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject @{{ path=$omnidccTool; arguments=$global:OmniDCCBootstrap }} -Depth 4 -Compress))
 """)
     assert result["path"] == "C:/mock/uv.exe"
     assert result["arguments"][result["arguments"].index("--id") + 1] == "astral-sh.uv"
@@ -204,10 +204,10 @@ Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject @{{ path=$fxTool; a
 
 def test_real_child_exit_code_is_not_reported_as_success():
     result = run_ps(f"""
-. {quote(ROOT / "scripts/Install-FXAgent.ps1")}
-$fxError = ''
-try {{ Invoke-FxChecked -Executable {quote(SHELL)} -Arguments @('-NoProfile', '-Command', 'exit 7') -Label 'child' }} catch {{ $fxError=$_.Exception.Message }}
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $fxError -Compress))
+. {quote(ROOT / "scripts/Install-OmniDCC.ps1")}
+$omnidccError = ''
+try {{ Invoke-OmniDCCChecked -Executable {quote(SHELL)} -Arguments @('-NoProfile', '-Command', 'exit 7') -Label 'child' }} catch {{ $omnidccError=$_.Exception.Message }}
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $omnidccError -Compress))
 """)
     assert "7" in result
 
@@ -221,7 +221,7 @@ def test_bat_runs_from_another_directory_and_preserves_failure_status(setup_path
             "cmd.exe",
             "/d",
             "/c",
-            str(ROOT / "Install-FX-Agent.bat"),
+            str(ROOT / "Install-OmniDCC.bat"),
             "-Plan",
             "-HoudiniPrefDir",
             str(selected),
@@ -244,11 +244,11 @@ def test_powershell_invokes_python_with_literal_arguments(setup_paths):
     root, _, _ = setup_paths
     probe = root / "echo arguments.py"
     probe.write_text(
-        "import json,sys\nprint('FX_TEST_JSON:'+json.dumps(sys.argv[1:]))\n", encoding="utf-8"
+        "import json,sys\nprint('OMNIDCC_TEST_JSON:'+json.dumps(sys.argv[1:]))\n", encoding="utf-8"
     )
     result = run_ps(f"""
-. {quote(ROOT / "scripts/Install-FXAgent.ps1")}
-Invoke-FxChecked -Executable {quote(ROOT / ".venv/Scripts/python.exe")} -Arguments @({quote(probe)}, {quote(root)}, 'one & two') -Label 'literal args'
+. {quote(ROOT / "scripts/Install-OmniDCC.ps1")}
+Invoke-OmniDCCChecked -Executable {quote(ROOT / ".venv/Scripts/python.exe")} -Arguments @({quote(probe)}, {quote(root)}, 'one & two') -Label 'literal args'
 """)
     assert result == [str(root), "one & two"]
 
@@ -259,10 +259,10 @@ def test_real_port_preflight_accepts_free_socket_and_blocks_occupied_port():
         listener.listen()
         port = listener.getsockname()[1]
         result = run_ps(f"""
-. {quote(ROOT / "scripts/Install-FXAgent.ps1")}
-Assert-FxPortAvailable -Port 0
-$fxBlocked = $false
-try {{ Assert-FxPortAvailable -Port {port} }} catch {{ $fxBlocked = $true }}
-Write-Output ('FX_TEST_JSON:' + (ConvertTo-Json -InputObject $fxBlocked -Compress))
+. {quote(ROOT / "scripts/Install-OmniDCC.ps1")}
+Assert-OmniDCCPortAvailable -Port 0
+$omnidccBlocked = $false
+try {{ Assert-OmniDCCPortAvailable -Port {port} }} catch {{ $omnidccBlocked = $true }}
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $omnidccBlocked -Compress))
 """)
     assert result is True

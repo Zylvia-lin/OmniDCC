@@ -1,4 +1,4 @@
-"""FX Agent port-safe variant of fxhoudinimcp 2.25.0 startup (MIT; see LICENSE).
+"""OmniDCC port-safe variant of fxhoudinimcp 2.25.0 startup (MIT; see LICENSE).
 
 Handles starting/stopping the hwebserver and loading handler modules.
 """
@@ -54,10 +54,10 @@ def _health_body() -> bytes:
 
 
 def _query_health(port: int, timeout: float = 0.5) -> dict | None:
-    headers = {"Content-Type": "application/x-www-form-urlencoded", "X-FX-Client": "fx-agent"}
-    token = os.environ.get("FX_AGENT_HOUDINI_TOKEN")
+    headers = {"Content-Type": "application/x-www-form-urlencoded", "X-OmniDCC-Client": "omnidcc"}
+    token = os.environ.get("OMNIDCC_HOUDINI_TOKEN")
     if token:
-        headers["X-FX-Houdini-Token"] = token
+        headers["X-OmniDCC-Houdini-Token"] = token
     request = urllib.request.Request(
         _health_url(port),
         data=_health_body(),
@@ -196,7 +196,7 @@ def _bind_localhost_only(hwebserver) -> None:
 
 def _install_csrf_guard(hwebserver_app) -> None:
     """Reject browser cross-origin CSRF POSTs (e.g. <form> simple requests) to /api."""
-    if hwebserver_app is None or getattr(hwebserver_app, "_fx_csrf_guarded", False):
+    if hwebserver_app is None or getattr(hwebserver_app, "_omnidcc_csrf_guarded", False):
         return
     import hmac
 
@@ -213,11 +213,11 @@ def _install_csrf_guard(hwebserver_app) -> None:
             "same-site",
         }:
             return "Cross-origin browser requests to Houdini MCP bridge are forbidden"
-        expected_token = os.environ.get("FX_AGENT_HOUDINI_TOKEN")
+        expected_token = os.environ.get("OMNIDCC_HOUDINI_TOKEN")
         if expected_token:
-            supplied = headers.get("x-fx-houdini-token", "")
+            supplied = headers.get("x-omnidcc-houdini-token", "")
             if not hmac.compare_digest(supplied, expected_token):
-                return "Missing or invalid X-FX-Houdini-Token"
+                return "Missing or invalid X-OmniDCC-Houdini-Token"
         return None
 
     orig_foreign = getattr(hwebserver_app, "_foreign_request_reason", None)
@@ -266,7 +266,7 @@ def _install_csrf_guard(hwebserver_app) -> None:
                 return _guarded
             with suppress(Exception):
                 setattr(hwebserver_app, attr, _wrap(fn))
-    hwebserver_app._fx_csrf_guarded = True
+    hwebserver_app._omnidcc_csrf_guarded = True
 
 
 def start(

@@ -15,14 +15,14 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from fx_agent.config import configured_data_root
-from fx_agent.config import data_root as default_data_root
-from fx_agent.install_config import DEFAULT_NUKE_PORT, RESERVED_DCC_PORTS, replace_servers
+from omnidcc.config import configured_data_root
+from omnidcc.config import data_root as default_data_root
+from omnidcc.install_config import DEFAULT_NUKE_PORT, RESERVED_DCC_PORTS, replace_servers
 
 ROOT = Path(__file__).resolve().parents[1]
 REVISION = "6cbed80a2f35b997263fc51c988c5bb1405657fd"
 DOWNLOADS = {
-    "fx_agent_nuke_addon.py": (
+    "omnidcc_nuke_addon.py": (
         "nuke_addon/nuke_mcp_addon.py",
         "ad84dd6183ae39bef86b5183d639809bef0c2b4af59a0ab33963eb20e85b5135",
     ),
@@ -31,7 +31,7 @@ DOWNLOADS = {
         "6cf746c3c041c73a92088e454f55cccef08060f56ec67cc9cdc5e019394530a1",
     ),
 }
-BEGIN, END = "# BEGIN FX AGENT NUKE", "# END FX AGENT NUKE"
+BEGIN, END = "# BEGIN OMNIDCC NUKE", "# END OMNIDCC NUKE"
 
 
 def port_available(port: int) -> bool:
@@ -47,18 +47,18 @@ def nuke_config(
     original: str, root: Path, port: int, enabled: bool = True, data_root: Path | None = None
 ) -> str:
     data = data_root or default_data_root()
-    block = f'''[mcp_servers.fx-nuke]
+    block = f'''[mcp_servers.omnidcc-nuke]
 command = {json.dumps(str(root / ".venv/Scripts/python.exe"))}
-args = ["-m", "fx_agent.nuke_server", "--port", "{port}"]
+args = ["-m", "omnidcc.nuke_server", "--port", "{port}"]
 startup_timeout_sec = 30
 tool_timeout_sec = 3600
 enabled = {str(enabled).lower()}
 
-[mcp_servers.fx-nuke.env]
-FX_AGENT_DATA_ROOT = {json.dumps(str(data))}
+[mcp_servers.omnidcc-nuke.env]
+OMNIDCC_DATA_ROOT = {json.dumps(str(data))}
 PYTHONUTF8 = "1"
 '''
-    return replace_servers(original, {"fx-nuke"}, block)
+    return replace_servers(original, {"omnidcc-nuke"}, block)
 
 
 def menu_content(
@@ -79,24 +79,24 @@ def menu_content(
         lines = original.splitlines(keepends=True)
         original = "".join(lines[: markers[0][1] - 1] + lines[markers[1][2] :])
     env_lines = [
-        f"    _fx_os.environ.setdefault('FX_AGENT_DATA_ROOT', {str(data_root or default_data_root())!r})",
+        f"    _omnidcc_os.environ.setdefault('OMNIDCC_DATA_ROOT', {str(data_root or default_data_root())!r})",
     ]
     if local_root is not None:
         env_lines.append(
-            f"    _fx_os.environ.setdefault('FX_AGENT_LOCAL_ROOT', {str(local_root)!r})"
+            f"    _omnidcc_os.environ.setdefault('OMNIDCC_LOCAL_ROOT', {str(local_root)!r})"
         )
     env_block = "\n".join(env_lines)
     block = f"""{BEGIN}
-import nuke as _fx_host
-if (_fx_host.NUKE_VERSION_MAJOR, _fx_host.NUKE_VERSION_MINOR) >= (11, 0):
-    import os as _fx_os
-    import sys as _fx_sys
+import nuke as _omnidcc_host
+if (_omnidcc_host.NUKE_VERSION_MAJOR, _omnidcc_host.NUKE_VERSION_MINOR) >= (11, 0):
+    import os as _omnidcc_os
+    import sys as _omnidcc_sys
 {env_block}
-    _fx_path = {str(root / "integrations/nuke")!r}
-    if _fx_path not in _fx_sys.path:
-        _fx_sys.path.insert(0, _fx_path)
-    import fx_agent_nuke as _fx_nuke
-    _fx_nuke.start(port={port})
+    _omnidcc_path = {str(root / "integrations/nuke")!r}
+    if _omnidcc_path not in _omnidcc_sys.path:
+        _omnidcc_sys.path.insert(0, _omnidcc_path)
+    import omnidcc_nuke as _omnidcc_nuke
+    _omnidcc_nuke.start(port={port})
 {END}
 """
     result = original.rstrip() + "\n\n" + block
@@ -163,8 +163,8 @@ def prepare_vendor(destination: Path) -> None:
         if hashlib.sha256(content).hexdigest() != checksum:
             raise ValueError(f"Pinned bridge checksum mismatch: {name}")
         pending[path] = content
-    legacy = destination / "python27/fx_agent_nuke_addon.py"
-    pending[legacy] = python27_vendor(pending[destination / "fx_agent_nuke_addon.py"])
+    legacy = destination / "python27/omnidcc_nuke_addon.py"
+    pending[legacy] = python27_vendor(pending[destination / "omnidcc_nuke_addon.py"])
     destination.mkdir(parents=True, exist_ok=True)
     for path, content in pending.items():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -214,10 +214,10 @@ def main() -> None:
     config, menu = Path.home() / ".codex/config.toml", Path.home() / ".nuke/menu.py"
     original = config.read_text(encoding="utf-8") if config.exists() else ""
     parsed_config = tomllib.loads(original) if original.strip() else {}
-    shared = parsed_config.get("mcp_servers", {}).get("fx-agent", {})
+    shared = parsed_config.get("mcp_servers", {}).get("omnidcc-houdini", {})
     shared_env = shared.get("env", {})
     if args.require_shared_agent:
-        configured = shared_env.get("FX_AGENT_DATA_ROOT", "")
+        configured = shared_env.get("OMNIDCC_DATA_ROOT", "")
         if (
             not configured
             or not Path(configured).is_absolute()
@@ -226,7 +226,7 @@ def main() -> None:
             or not Path(shared.get("command", "")).is_absolute()
             or Path(shared.get("command", "")).resolve()
             != (ROOT / ".venv/Scripts/python.exe").resolve()
-            or shared.get("args") != ["-m", "fx_agent"]
+            or shared.get("args") != ["-m", "omnidcc"]
         ):
             parser.error("请先使用 Both 或 Houdini 安装当前工程的共享 Agent 入口。")
     houdini_port = shared_env.get("HOUDINI_PORT", "18186")
@@ -234,11 +234,11 @@ def main() -> None:
         parser.error("Nuke端口与当前Houdini配置冲突。")
     if not port_available(args.port):
         parser.error("端口已占用；请选择其他端口或先停止已有桥接，不会自动切换。")
-    configured_data = str(args.data_root) if args.data_root else shared_env.get("FX_AGENT_DATA_ROOT")
+    configured_data = str(args.data_root) if args.data_root else shared_env.get("OMNIDCC_DATA_ROOT")
     if configured_data and not Path(configured_data).is_absolute():
         parser.error("数据目录必须为绝对路径。")
     data = configured_data_root(configured_data) if configured_data else default_data_root()
-    configured_local = shared_env.get("FX_AGENT_LOCAL_ROOT", "")
+    configured_local = shared_env.get("OMNIDCC_LOCAL_ROOT", "")
     local_root = Path(configured_local) if configured_local else None
     writes = {
         config: nuke_config(
@@ -273,7 +273,7 @@ def main() -> None:
         parser.error("请先运行 uv sync --frozen --group nuke")
     prepare_vendor(ROOT / "integrations/nuke/vendor")
     backup = (
-        Path.home() / ".fx-agent-install-backups" / datetime.now().strftime("nuke-%Y%m%d-%H%M%S-%f")
+        Path.home() / ".omnidcc-install-backups" / datetime.now().strftime("nuke-%Y%m%d-%H%M%S-%f")
     )
     backup.mkdir(parents=True)
     snapshots = {}
@@ -302,9 +302,9 @@ def main() -> None:
         error.add_note(f"备份：{backup}")
         raise
     if args.register_disabled:
-        print(f"已预注册禁用的fx-nuke，未修改Nuke启动配置；备份：{backup}")
+        print(f"已预注册禁用的omnidcc-nuke，未修改Nuke启动配置；备份：{backup}")
     else:
-        print(f"已注册fx-nuke，备份：{backup}。启动Nuke并新建Codex聊天后验证。")
+        print(f"已注册omnidcc-nuke，备份：{backup}。启动Nuke并新建Codex聊天后验证。")
 
 
 if __name__ == "__main__":

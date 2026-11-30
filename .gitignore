@@ -17,7 +17,7 @@ dist/
 .env
 .env.*
 !.env.example
-.fx-data-*/
+.omnidcc-data-*/
 integrations/nuke/vendor/
 *.sqlite3
 *.sqlite3-*
@@ -32,33 +32,12 @@ integrations/nuke/vendor/
 *.vdb
 *.exr
 
-# Track reviewed plain-text knowledge and baseline references only.
-# while excluding local runtime sessions, locks, sync metadata and legacy binary folders
+# Keep reviewed knowledge and baselines in Git; exclude local runtime files under data/
 data/modules/
 data/nuke_sessions/
 data/maya_sessions/
 data/task-locks/
-data/cases/
-data/assets/
-data/effects/
-data/screenshots/
-data/reports/
-data/learning_reports/
-data/.stfolder/
-data/.stignore
-data/.stversions/
-data/.template-work/
 data/.baseline.lock
-
-# Machine-specific configuration
-.fx-agent.local.json
 
 # Local proprietary software patch; no redistribution permission
 fix_info_panl_error/
-
-# Generated production reports and test output
-output/
-
-# Local development scratch notes
-/docs/
-.pytest_review_mcp_env

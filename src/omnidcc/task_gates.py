@@ -11,8 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from fx_agent.modules import HOUDINI, normalize_modules
-from fx_agent.store import Identifier, Step, Store, compact
+from omnidcc.modules import HOUDINI, normalize_modules
+from omnidcc.store import Identifier, Step, Store, compact
 
 
 class TaskSpec(BaseModel):
@@ -88,7 +88,7 @@ def is_untitled_scene(path: str) -> bool:
 
 
 VISUAL_TOOLS = {
-    "houdini": {"capture_screenshot", "render_viewport", "fx_render_view_save"},
+    "houdini": {"capture_screenshot", "render_viewport", "omnidcc_render_view_save"},
     "nuke": {"capture_nuke_viewer"},
     "maya": {"render_maya_frame"},
 }
@@ -118,17 +118,17 @@ def visual_evidence(tool, value, arguments):
 
 EVIDENCE_TOOLS = frozenset(
     {
-        "fx_get_production_rules",
-        "fx_get_user_rule",
-        "fx_get_module_knowledge",
+        "omnidcc_get_production_rules",
+        "omnidcc_get_user_rule",
+        "omnidcc_get_module_knowledge",
         "get_workflow_guide",
-        "fx_search_memory",
-        "fx_get_memory",
+        "omnidcc_search_memory",
+        "omnidcc_get_memory",
         "save_scene",
         "save_script",
         "verify_network",
         "find_broken_reads",
-        "fx_render_view_start",
+        "omnidcc_render_view_start",
     }
 )
 
@@ -209,7 +209,7 @@ class TaskGates:
     def _read(db, task_id):
         row = db.execute("SELECT payload FROM task_gates WHERE task_id=?", (task_id,)).fetchone()
         if not row:
-            raise ValueError("Unknown task_id; use fx_begin_task")
+            raise ValueError("Unknown task_id; use omnidcc_begin_task")
         return json.loads(row[0])
 
     def _write(self, db, task):
@@ -219,8 +219,8 @@ class TaskGates:
         )
 
     def _rules_hash(self, project_id, software):
-        from fx_agent.learning import applicable_user_rules, rules_fingerprint
-        from fx_agent.production_rules import production_rules
+        from omnidcc.learning import applicable_user_rules, rules_fingerprint
+        from omnidcc.production_rules import production_rules
 
         with self.store.connection() as db:
             rules = applicable_user_rules(db, project_id, software)
@@ -288,7 +288,7 @@ class TaskGates:
         rules = [
             r
             for r in receipts
-            if r["tool"] == "fx_get_production_rules" and r.get("rules_hash") == current_rules_hash
+            if r["tool"] == "omnidcc_get_production_rules" and r.get("rules_hash") == current_rules_hash
         ]
         # Reads at different budgets can cover overlapping portions of the same rules.
         for r in sorted(rules, key=lambda receipt: receipt.get("offset", 0)):
@@ -300,7 +300,7 @@ class TaskGates:
         expanded = {
             r["rule_key"]
             for r in receipts
-            if r["tool"] == "fx_get_user_rule"
+            if r["tool"] == "omnidcc_get_user_rule"
             and r.get("project_id", "") in {"", task["project_id"]}
         }
         expanded.update(key for r in rules for key in r.get("full_rule_keys", []))
@@ -315,7 +315,7 @@ class TaskGates:
                 for r in receipts
             )
             scoped_searched = bool((task.get("plan") or {}).get("no_match_reason")) and any(
-                r["tool"] == "fx_search_memory"
+                r["tool"] == "omnidcc_search_memory"
                 and _normalize_search_module(r.get("module", ""), task["software"]) == module
                 and r.get("match_count") is not None
                 for r in receipts
@@ -323,7 +323,7 @@ class TaskGates:
             mod_receipts = [
                 r
                 for r in receipts
-                if r["tool"] == "fx_get_module_knowledge"
+                if r["tool"] == "omnidcc_get_module_knowledge"
                 and _normalize_search_module(r.get("module", ""), task["software"]) == module
             ]
             # Check if paginated module reads cover the full guide from offset 0.
@@ -355,7 +355,7 @@ class TaskGates:
             topics = {"discipline"} | {HOUDINI[m][1] for m in task["modules"] if HOUDINI[m][1]}
             read_topics = {r.get("topic") for r in receipts if r["tool"] == "get_workflow_guide"}
             missing += ["guide:" + topic for topic in sorted(topics - read_topics)]
-        for name in ("fx_search_memory",):
+        for name in ("omnidcc_search_memory",):
             if not any(
                 r["tool"] == name
                 and (
@@ -370,7 +370,7 @@ class TaskGates:
                 rec_mod = _normalize_search_module(receipt.get("module", ""), task["software"])
                 rec_query = receipt.get("query", "").strip()
                 if not any(
-                    r["tool"] == "fx_search_memory"
+                    r["tool"] == "omnidcc_search_memory"
                     and r.get("include_candidates")
                     and _normalize_search_module(r.get("module", ""), task["software"]) == rec_mod
                     and r.get("query", "").strip() == rec_query
@@ -403,7 +403,7 @@ class TaskGates:
     @staticmethod
     def _revision(task, expected):
         if task["revision"] != expected:
-            raise ValueError("Task revision conflict; read fx_get_task")
+            raise ValueError("Task revision conflict; read omnidcc_get_task")
 
     def update(self, task_id, expected_revision, spec):
         old = self.get(task_id, True)
@@ -447,11 +447,11 @@ class TaskGates:
                 kept_receipts = {}
                 for key, receipt in task.get("receipts", {}).items():
                     tool = receipt.get("tool", "")
-                    if tool in {"save_scene", "save_script", "verify_network", "find_broken_reads", "fx_render_view_start"} or tool in VISUAL_TOOLS[task["software"]]:
+                    if tool in {"save_scene", "save_script", "verify_network", "find_broken_reads", "omnidcc_render_view_start"} or tool in VISUAL_TOOLS[task["software"]]:
                         continue
-                    if rules_changed and tool in {"fx_get_production_rules", "fx_get_user_rule"}:
+                    if rules_changed and tool in {"omnidcc_get_production_rules", "omnidcc_get_user_rule"}:
                         continue
-                    if tool == "fx_get_module_knowledge":
+                    if tool == "omnidcc_get_module_knowledge":
                         mod = _normalize_search_module(receipt.get("module", ""), new_spec["software"])
                         if mod not in new_modules:
                             continue
@@ -578,18 +578,18 @@ class TaskGates:
         kind = task["kind"]
         if kind == "quick_tweak":
             if task["state"] not in {"needs_knowledge", "ready", "verified"}:
-                raise ValueError("Task is not active; check fx_get_task")
+                raise ValueError("Task is not active; check omnidcc_get_task")
             if tool_name and tool_name in HEAVY_BUILD_TOOLS:
                 raise ValueError(
-                    f"Tool '{tool_name}' is blocked in quick_tweak mode; upgrade kind to 'production' via fx_update_task"
+                    f"Tool '{tool_name}' is blocked in quick_tweak mode; upgrade kind to 'production' via omnidcc_update_task"
                 )
             if (
                 tool_name
-                and tool_name not in {"save_scene", "save_script", "render_viewport", "render_quad_view", "render_sheet", "render_node_network", "fx_render_view_start", "fx_render_view_save", "fx_render_view_stop", "render_maya_frame", "render_frames", "write_cache", "cook_frame_range", "cook_top_node", "start_render"}
+                and tool_name not in {"save_scene", "save_script", "render_viewport", "render_quad_view", "render_sheet", "render_node_network", "omnidcc_render_view_start", "omnidcc_render_view_save", "omnidcc_render_view_stop", "render_maya_frame", "render_frames", "write_cache", "cook_frame_range", "cook_top_node", "start_render"}
                 and task["edit_seq"] >= QUICK_TWEAK_MAX_EDITS
             ):
                 raise ValueError(
-                    f"quick_tweak edit limit ({QUICK_TWEAK_MAX_EDITS}) reached; upgrade kind to 'production' via fx_update_task"
+                    f"quick_tweak edit limit ({QUICK_TWEAK_MAX_EDITS}) reached; upgrade kind to 'production' via omnidcc_update_task"
                 )
         elif (
             kind != "production"
@@ -597,7 +597,7 @@ class TaskGates:
             or not task["plan"]
         ):
             raise ValueError(
-                "Task is not ready; call fx_prepare_task_brief then fx_set_task_plan"
+                "Task is not ready; call omnidcc_prepare_task_brief then omnidcc_set_task_plan"
             )
         if (
             task["software"] != software
@@ -613,7 +613,7 @@ class TaskGates:
             raise ValueError(
                 "Task knowledge missing ("
                 + ",".join(missing)
-                + "); call fx_prepare_task_brief or read missing items"
+                + "); call omnidcc_prepare_task_brief or read missing items"
             )
         if kind == "production":
             self._source_adaptations(
@@ -652,7 +652,7 @@ class TaskGates:
                 other = json.loads(row[0])
                 other.update(saved_seq=-1, verified_seq=-1, case_id="")
                 other["receipts"] = {
-                    key: receipt for key, receipt in other["receipts"].items() if "visual" not in receipt and receipt["tool"] != "fx_render_view_start"
+                    key: receipt for key, receipt in other["receipts"].items() if "visual" not in receipt and receipt["tool"] != "omnidcc_render_view_start"
                 }
                 if other["state"] == "verified":
                     other["state"] = "ready" if other["plan"] else "needs_knowledge"
@@ -672,7 +672,7 @@ class TaskGates:
             self._write(db, task)
 
     def observe(self, task_id, tool, arguments, result):
-        if tool == "fx_search_published_templates":
+        if tool == "omnidcc_search_published_templates":
             return
         # The Houdini/shared adapter compact-serializes dicts before the SDK returns.
         if isinstance(result, str):
@@ -694,7 +694,7 @@ class TaskGates:
         with self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             task = self._read(db, task_id)
-            if tool == "fx_get_production_rules":
+            if tool == "omnidcc_get_production_rules":
                 requested_software = (
                     arguments.get("software")
                     or (value.get("fixed_rules") or {}).get("software")
@@ -703,12 +703,12 @@ class TaskGates:
             else:
                 requested_software = arguments.get(
                     "software",
-                    "houdini" if tool in {"fx_get_module_knowledge", "fx_search_memory"} else "",
+                    "houdini" if tool in {"omnidcc_get_module_knowledge", "omnidcc_search_memory"} else "",
                 )
             if requested_software and requested_software != task["software"]:
                 return
             receipt = {"tool": tool, "seq": task["edit_seq"], "sources": []}
-            if tool == "fx_get_production_rules":
+            if tool == "omnidcc_get_production_rules":
                 if arguments.get("project_id", "") != task["project_id"]:
                     return
                 current_hash = self._rules_hash(task["project_id"], task["software"])
@@ -729,7 +729,7 @@ class TaskGates:
                 )
                 if task.get("kind") == "quick_tweak":
                     task["rules_hash"] = current_hash
-            if tool == "fx_get_user_rule":
+            if tool == "omnidcc_get_user_rule":
                 rule_scope = value.get("scope", "global")
                 rule_project = value.get("project_id", arguments.get("project_id", ""))
                 if rule_scope == "project" and rule_project and rule_project != task["project_id"]:
@@ -738,7 +738,7 @@ class TaskGates:
                     [rule_scope, value.get("rule_key"), value.get("revision", 0)]
                 )
                 receipt["project_id"] = rule_project if rule_scope == "project" else ""
-            if tool == "fx_get_module_knowledge":
+            if tool == "omnidcc_get_module_knowledge":
                 receipt["module"] = _normalize_search_module(
                     arguments.get("module", ""), task["software"]
                 )
@@ -748,7 +748,7 @@ class TaskGates:
                     receipt["next_offset"] = value["next_offset"]
             if tool == "get_workflow_guide":
                 receipt["topic"] = arguments.get("topic")
-            if tool.startswith("fx_search_"):
+            if tool.startswith("omnidcc_search_"):
                 receipt["query"] = arguments.get("query", "")
                 receipt["module"] = _normalize_search_module(
                     arguments.get("module", ""), task["software"]
@@ -764,7 +764,7 @@ class TaskGates:
                     else value.get("total", len(value.get("items", [])))
                 )
             if (
-                tool == "fx_get_memory"
+                tool == "omnidcc_get_memory"
                 and not value.get("detail_required")
                 and not value.get("truncated")
                 and arguments.get("memory_id")
@@ -773,11 +773,11 @@ class TaskGates:
             ):
                 receipt["sources"] = ["memory:" + arguments["memory_id"]]
                 receipt["source_modules"] = value.get("modules", [])
-            if tool == "fx_render_view_start":
+            if tool == "omnidcc_render_view_start":
                 if task["software"] != "houdini" or not value.get("token"):
                     return
                 receipt["render_token"] = value["token"]
-            if tool == "fx_render_view_save" and not any(
+            if tool == "omnidcc_render_view_save" and not any(
                 r["seq"] == task["edit_seq"] and r.get("render_token") == value.get("token")
                 for r in task["receipts"].values()
                 if r.get("render_token")
@@ -793,7 +793,7 @@ class TaskGates:
             questions: list[str] = []
             # Module-wide guides may contain unrelated historical disputes; only surface
             # blocking questions when reading an individual memory.
-            if tool != "fx_get_module_knowledge" and (
+            if tool != "omnidcc_get_module_knowledge" and (
                 value.get("has_conflict")
                 or value.get("conflict_memory_ids")
                 or value.get("status") in {"disputed", "needs_review"}
@@ -806,7 +806,7 @@ class TaskGates:
                 questions.append(
                     "知识来源存在未解决争议，请核对来源并确认适用方案：" + ",".join(conflict_ids)
                 )
-            if tool == "fx_get_memory":
+            if tool == "omnidcc_get_memory":
                 source_ref = "memory:" + str(value.get("memory_id") or arguments.get("memory_id", ""))
             else:
                 source_ref = tool
@@ -833,12 +833,12 @@ class TaskGates:
             ):
                 task["verified_seq"] = task["edit_seq"]
             identity = [tool, arguments]
-            if tool == "fx_get_production_rules":
+            if tool == "omnidcc_get_production_rules":
                 identity = [tool, receipt["rules_hash"], receipt["offset"]]
             if "visual" in receipt:
                 identity.append([(image["path"], image["frame"]) for image in receipt["visual"]])
             key = hashlib.sha256(compact(identity).encode()).hexdigest()
-            if tool == "fx_get_production_rules" and (prior := task["receipts"].get(key)):
+            if tool == "omnidcc_get_production_rules" and (prior := task["receipts"].get(key)):
                 full_keys = set(prior["full_rule_keys"]) | set(receipt["full_rule_keys"])
                 pending_keys = set(prior["detail_keys"]) | set(receipt["detail_keys"])
                 receipt.update(
@@ -947,15 +947,15 @@ def check_knowledge_gate(
 ) -> None:
     """Shared admission check for accepted feedback and finalization."""
     acceptance = (
-        tool_name == "fx_record_feedback"
+        tool_name == "omnidcc_record_feedback"
         and isinstance(arguments.get("feedback"), dict)
         and arguments["feedback"].get("outcome") == "accepted"
     )
-    if not (tool_name == "fx_finalize_learning" or acceptance):
+    if not (tool_name == "omnidcc_finalize_learning" or acceptance):
         return
     if not task_id:
         raise ValueError(
-            "Task gate requires fx_task_id; use fx_begin_task then read knowledge and save a plan"
+            "Task gate requires omnidcc_task_id; use omnidcc_begin_task then read knowledge and save a plan"
         )
     task = gates.get(task_id, True)
     require_verified_production(task)
@@ -964,7 +964,7 @@ def check_knowledge_gate(
     elif feedback_loader is not None:
         feedback = feedback_loader(arguments["feedback_id"], arguments["project_id"])
     else:
-        from fx_agent.learning import LearningStore
+        from omnidcc.learning import LearningStore
 
         feedback = LearningStore(gates.root).get_feedback(
             arguments["feedback_id"], arguments["project_id"]
@@ -973,6 +973,6 @@ def check_knowledge_gate(
 
 
 def install_task_gates(*args, **kwargs):
-    from fx_agent.task_tools import install_task_gates as install
+    from omnidcc.task_tools import install_task_gates as install
 
     return install(*args, **kwargs)

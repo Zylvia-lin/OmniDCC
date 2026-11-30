@@ -4,10 +4,10 @@ import asyncio
 import copy
 from contextlib import nullcontext
 
-from fx_agent.data_api import brief_task_state
-from fx_agent.modules import HOUDINI, require_classified_modules
-from fx_agent.store import compact
-from fx_agent.task_gates import (
+from omnidcc.data_api import brief_task_state
+from omnidcc.modules import HOUDINI, require_classified_modules
+from omnidcc.store import compact
+from omnidcc.task_gates import (
     HEAVY_BUILD_TOOLS,
     QUICK_TWEAK_MAX_EDITS,
     VISUAL_TOOLS,
@@ -21,19 +21,19 @@ from fx_agent.task_gates import (
 )
 
 GATE_TOOLS = {
-    "fx_begin_task",
-    "fx_get_task",
-    "fx_update_task",
-    "fx_set_task_plan",
-    "fx_task_question",
-    "fx_finish_task",
+    "omnidcc_begin_task",
+    "omnidcc_get_task",
+    "omnidcc_update_task",
+    "omnidcc_set_task_plan",
+    "omnidcc_task_question",
+    "omnidcc_finish_task",
 }
-BRIEF_TOOLS = {"fx_prepare_task_brief"}
+BRIEF_TOOLS = {"omnidcc_prepare_task_brief"}
 SAVES = {"save_scene", "save_script"}
 RENDER_VIEW_WRITES = {
-    "fx_render_view_start",
-    "fx_render_view_save",
-    "fx_render_view_stop",
+    "omnidcc_render_view_start",
+    "omnidcc_render_view_save",
+    "omnidcc_render_view_stop",
 }
 # Preview renders read the current scene and write preview artifacts without mutating nodes.
 PREVIEW_JOBS = {
@@ -42,9 +42,9 @@ PREVIEW_JOBS = {
     "render_quad_view",
     "render_sheet",
     "render_node_network",
-    "fx_render_view_start",
-    "fx_render_view_save",
-    "fx_render_view_stop",
+    "omnidcc_render_view_start",
+    "omnidcc_render_view_save",
+    "omnidcc_render_view_stop",
 }
 JOBS = {
     "write_cache",
@@ -101,31 +101,31 @@ def is_scene_write(name):
     if name in RENDER_VIEW_WRITES:
         return True
     return (
-        not name.startswith("fx_") and name not in INSPECTION and not name.startswith(READ_PREFIXES)
+        not name.startswith("omnidcc_") and name not in INSPECTION and not name.startswith(READ_PREFIXES)
     )
 
 
 def install_task_gates(mcp, software, root_provider, live_target):
     """Extend advertised schemas; strip gate arguments before upstream validation."""
     manager = mcp._tool_manager
-    if getattr(manager, "_fx_gated", False):
+    if getattr(manager, "_omnidcc_gated", False):
         return
 
     @mcp.tool()
-    async def fx_begin_task(spec: TaskSpec) -> dict:
-        """Record target and requirements. Classify the actual work using fx_get_module_catalog."""
+    async def omnidcc_begin_task(spec: TaskSpec) -> dict:
+        """Record target and requirements. Classify the actual work using omnidcc_get_module_catalog."""
         require_classified_modules(spec.modules)
         return await asyncio.to_thread(TaskGates(root_provider()).begin, spec)
 
     @mcp.tool()
-    async def fx_get_task(task_id: str, detail: bool = False, max_chars: int = 24000) -> dict:
+    async def omnidcc_get_task(task_id: str, detail: bool = False, max_chars: int = 24000) -> dict:
         """Get compact gate state/missing steps; detail includes bounded questions and evidence."""
         return await asyncio.to_thread(
             TaskGates(root_provider()).get, task_id, detail, max_chars if detail else 0
         )
 
     @mcp.tool()
-    async def fx_update_task(task_id: str, expected_revision: int, spec: TaskSpec) -> dict:
+    async def omnidcc_update_task(task_id: str, expected_revision: int, spec: TaskSpec) -> dict:
         """Revise changed requirements/inputs/target; invalidate affected plan and evidence."""
         require_classified_modules(spec.modules)
         return await asyncio.to_thread(
@@ -133,7 +133,7 @@ def install_task_gates(mcp, software, root_provider, live_target):
         )
 
     @mcp.tool()
-    async def fx_set_task_plan(
+    async def omnidcc_set_task_plan(
         task_id: str,
         expected_revision: int,
         method: str,
@@ -163,7 +163,7 @@ def install_task_gates(mcp, software, root_provider, live_target):
         )
 
     @mcp.tool()
-    async def fx_task_question(
+    async def omnidcc_task_question(
         task_id: str,
         expected_revision: int,
         question: str = "",
@@ -191,13 +191,13 @@ def install_task_gates(mcp, software, root_provider, live_target):
         )
 
     @mcp.tool()
-    async def fx_finish_task(
+    async def omnidcc_finish_task(
         task_id: str, expected_revision: int, verification_note: str, case_id: str = ""
     ) -> dict:
         """Verify current save and structural check for the target scene.
 
         No project file archive is required in text-only mode (case_id is optional).
-        Capture a current preview with fx_task_id before finishing. The
+        Capture a current preview with omnidcc_task_id before finishing. The
         verification_note must describe actually viewed results; user acceptance
         remains a separate requirement.
         """
@@ -222,12 +222,12 @@ def install_task_gates(mcp, software, root_provider, live_target):
         if tool.name in GATE_TOOLS | BRIEF_TOOLS:
             continue
         tool.parameters = copy.deepcopy(tool.parameters)
-        tool.parameters.setdefault("properties", {})["fx_task_id"] = {
+        tool.parameters.setdefault("properties", {})["omnidcc_task_id"] = {
             "type": "string",
-            "description": "Task evidence scope (use fx_task_id here; task management tools use task_id).",
+            "description": "Task evidence scope (use omnidcc_task_id here; task management tools use task_id).",
         }
-        if is_scene_write(tool.name) or tool.name == "fx_finalize_learning":
-            tool.parameters.setdefault("required", []).append("fx_task_id")
+        if is_scene_write(tool.name) or tool.name == "omnidcc_finalize_learning":
+            tool.parameters.setdefault("required", []).append("omnidcc_task_id")
 
     async def guarded(name, arguments, context=None, convert_result=False):
         if name in GATE_TOOLS:
@@ -275,19 +275,19 @@ def install_task_gates(mcp, software, root_provider, live_target):
                 result = manager.get_tool(name).fn_metadata.convert_result(result)
             return result
         arguments = dict(arguments)
-        task_id = arguments.pop("fx_task_id", "")
+        task_id = arguments.pop("omnidcc_task_id", "")
         acceptance = (
-            name == "fx_record_feedback"
+            name == "omnidcc_record_feedback"
             and isinstance(arguments.get("feedback"), dict)
             and arguments["feedback"].get("outcome") == "accepted"
         )
         scene_write = is_scene_write(name)
-        required = scene_write or name == "fx_finalize_learning" or acceptance
+        required = scene_write or name == "omnidcc_finalize_learning" or acceptance
         if required and not task_id:
             raise ValueError(
-                "Task gate requires fx_task_id (note: fx_begin_task/fx_get_task/fx_prepare_task_brief "
-                "use task_id, while gated DCC/knowledge tools use fx_task_id); "
-                "call fx_begin_task then fx_prepare_task_brief"
+                "Task gate requires omnidcc_task_id (note: omnidcc_begin_task/omnidcc_get_task/omnidcc_prepare_task_brief "
+                "use task_id, while gated DCC/knowledge tools use omnidcc_task_id); "
+                "call omnidcc_begin_task then omnidcc_prepare_task_brief"
             )
         if not task_id:
             return await original(name, arguments, context=context, convert_result=convert_result)
@@ -306,12 +306,12 @@ def install_task_gates(mcp, software, root_provider, live_target):
                     if name in HEAVY_BUILD_TOOLS:
                         raise ValueError(
                             f"Tool '{name}' is blocked in quick_tweak mode; "
-                            "upgrade kind to 'production' via fx_update_task"
+                            "upgrade kind to 'production' via omnidcc_update_task"
                         )
                     if name not in SAVES | JOBS and task["edit_seq"] >= QUICK_TWEAK_MAX_EDITS:
                         raise ValueError(
                             f"quick_tweak edit limit ({QUICK_TWEAK_MAX_EDITS}) reached; "
-                            "upgrade kind to 'production' via fx_update_task"
+                            "upgrade kind to 'production' via omnidcc_update_task"
                         )
                 target = await live_target(context)
                 endpoint, scene_path = target[:2]
@@ -358,11 +358,11 @@ def install_task_gates(mcp, software, root_provider, live_target):
                     or not same_path(task["scene_path"], target[1])
                 ):
                     raise ValueError(
-                        "Verification target differs from task; omit fx_task_id for unrelated read-only investigation"
+                        "Verification target differs from task; omit omnidcc_task_id for unrelated read-only investigation"
                     )
                 if not visual:
                     await asyncio.to_thread(gates.invalidate, task_id, verified=True)
-            elif name == "fx_finalize_learning" or acceptance:
+            elif name == "omnidcc_finalize_learning" or acceptance:
                 await asyncio.to_thread(
                     check_knowledge_gate,
                     gates,
@@ -375,8 +375,8 @@ def install_task_gates(mcp, software, root_provider, live_target):
             if viewport_capture:
                 before = await original("get_frame", {}, context=context, convert_result=False)
             call_args = arguments
-            if name == "fx_submit_experience" or acceptance:
-                call_args = arguments | {"fx_task_id": task_id}
+            if name == "omnidcc_submit_experience" or acceptance:
+                call_args = arguments | {"omnidcc_task_id": task_id}
             result = await original(name, call_args, context=context, convert_result=False)
             if viewport_capture and isinstance(result, dict):
                 after = await original("get_frame", {}, context=context, convert_result=False)
@@ -402,4 +402,4 @@ def install_task_gates(mcp, software, root_provider, live_target):
             return result
 
     manager.call_tool = guarded
-    manager._fx_gated = True
+    manager._omnidcc_gated = True

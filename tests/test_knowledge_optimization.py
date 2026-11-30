@@ -10,10 +10,10 @@ import pytest
 from test_module_guides import accepted
 from test_module_learning import experience
 
-from fx_agent.dream import snapshot
-from fx_agent.learning import LearningStore
-from fx_agent.module_guides import ModuleGuides
-from fx_agent.store import Store
+from omnidcc.dream import snapshot
+from omnidcc.learning import LearningStore
+from omnidcc.module_guides import ModuleGuides
+from omnidcc.store import Store
 
 
 def revise(store, sources, *, operation="refine", modules=None):
@@ -87,7 +87,7 @@ def test_long_disputed_method_keeps_conflict_metadata_after_truncation(tmp_path)
 
 
 def test_cached_document_detects_manual_marker_damage(tmp_path):
-    from fx_agent.module_guides import START
+    from omnidcc.module_guides import START
 
     store, feedback = accepted(tmp_path)
     store.finalize(feedback["feedback_id"], "p", "原始卷浪方法", "原因", "条件")
@@ -176,7 +176,7 @@ def test_knowledge_snapshot_is_constant_cost_and_tracks_external_writes(tmp_path
 
 
 def test_direct_server_start_pins_new_port_and_preserves_explicit_port(monkeypatch):
-    from fx_agent.server import get_server
+    from omnidcc.server import get_server
 
     monkeypatch.delenv("HOUDINI_PORT", raising=False)
     get_server.cache_clear()
@@ -193,7 +193,7 @@ def test_direct_server_start_pins_new_port_and_preserves_explicit_port(monkeypat
 def test_plugin_default_port_matches_new_bridge():
     root = Path(__file__).resolve().parents[1]
     plugin = json.loads((root / "mcp.json").read_text(encoding="utf-8"))
-    assert plugin["mcpServers"]["fx-agent"]["env"]["HOUDINI_PORT"] == "18186"
+    assert plugin["mcpServers"]["omnidcc-houdini"]["env"]["HOUDINI_PORT"] == "18186"
 
 
 def test_schema_five_data_is_upgraded_without_losing_memory(tmp_path):

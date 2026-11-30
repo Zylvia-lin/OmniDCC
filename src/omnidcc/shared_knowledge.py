@@ -3,11 +3,11 @@
 import json
 from pathlib import Path
 
-from fx_agent.config import CHECKOUT_DATA, data_root, database_path, local_data_root
-from fx_agent.memory import Experience, MemoryStore, usable_sql, validate_text_only_hygiene
-from fx_agent.migration import migrate_data
-from fx_agent.module_guides import refresh_guides
-from fx_agent.store import compact
+from omnidcc.config import CHECKOUT_DATA, data_root, database_path, local_data_root
+from omnidcc.memory import Experience, MemoryStore, usable_sql, validate_text_only_hygiene
+from omnidcc.migration import migrate_data
+from omnidcc.module_guides import refresh_guides
+from omnidcc.store import compact
 
 SHARED_PATH = Path(__file__).with_name("shared_experiences.json")
 FIELDS = {"software", "modules", "kind", "title", "method", "reason", "applies_when"}

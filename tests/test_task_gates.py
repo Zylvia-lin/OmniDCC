@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from fx_agent.task_gates import SourceAdaptation, TaskGates, TaskSpec, install_task_gates
+from omnidcc.task_gates import SourceAdaptation, TaskGates, TaskSpec, install_task_gates
 
 
 def spec(tmp_path, **changes):
@@ -30,18 +30,18 @@ def evidence(gates, task_id):
     gates.observe(task_id, "get_workflow_guide", {"topic": "dopparticles"}, "particles")
     gates.observe(
         task_id,
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"project_id": "p"},
         {"user_rules": [], "omitted_rules": 0, "next_offset": 0},
     )
     gates.observe(
         task_id,
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"text": "baseline"},
     )
     gates.observe(
-        task_id, "fx_search_memory", {"software": "houdini", "query": "贴身能量"}, {"items": []}
+        task_id, "omnidcc_search_memory", {"software": "houdini", "query": "贴身能量"}, {"items": []}
     )
 
 
@@ -86,7 +86,7 @@ def test_empty_active_search_with_reference_hint_requires_reference_inspection(t
     gates, task = ready(tmp_path)
     gates.observe(
         task["task_id"],
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"module": "particles", "query": "能量"},
         {"items": [], "reference_hint": {"has_matches": True}},
     )
@@ -94,14 +94,14 @@ def test_empty_active_search_with_reference_hint_requires_reference_inspection(t
         gates.plan(task["task_id"], task["revision"], "方法", "条件", "差异", [], "没有正式经验")
     gates.observe(
         task["task_id"],
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"module": "particles", "query": "能量", "include_candidates": True, "source_project": "unrelated"},
         {"items": []},
     )
     assert "candidate_search:particles" in gates.get(task["task_id"])["missing"]
     gates.observe(
         task["task_id"],
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"module": "particles", "query": "能量", "include_candidates": True},
         {"items": [{"memory_id": "a" * 32, "status": "candidate"}]},
     )
@@ -121,13 +121,13 @@ def test_compact_json_receipt_retains_rules_offsets_and_errors(tmp_path):
     gates = TaskGates(tmp_path / "data")
     task = gates.begin(spec(tmp_path))
     evidence(gates, task["task_id"])
-    gates.observe(task["task_id"], "fx_get_production_rules", {"project_id": "p"},
+    gates.observe(task["task_id"], "omnidcc_get_production_rules", {"project_id": "p"},
                   json.dumps({"user_rules": [], "omitted_rules": 0, "next_offset": 1}))
     assert "rules" not in gates.get(task["task_id"])["missing"]
-    gates.observe(task["task_id"], "fx_get_production_rules", {"project_id": "p", "offset": 1},
+    gates.observe(task["task_id"], "omnidcc_get_production_rules", {"project_id": "p", "offset": 1},
                   json.dumps({"error": "failed read"}))
     receipts = gates.get(task["task_id"], True)["receipts"].values()
-    rules = [r for r in receipts if r["tool"] == "fx_get_production_rules"]
+    rules = [r for r in receipts if r["tool"] == "omnidcc_get_production_rules"]
     assert len(rules) == 1 and rules[0]["next_offset"] == 1
 
 
@@ -198,7 +198,7 @@ async def test_tool_dispatch_is_guarded_without_changing_upstream_arguments(tmp_
         return {"created": name}
 
     @mcp.tool()
-    def fx_search_memory(query: str = "") -> dict:
+    def omnidcc_search_memory(query: str = "") -> dict:
         return {"items": [], "total": 0}
 
     async def live(_context):
@@ -206,12 +206,12 @@ async def test_tool_dispatch_is_guarded_without_changing_upstream_arguments(tmp_
 
     install_task_gates(mcp, "houdini", lambda: tmp_path / "data", live)
     schema = {t.name: t.inputSchema for t in await mcp.list_tools()}
-    assert "fx_task_id" in schema["create_node"]["required"]
+    assert "omnidcc_task_id" in schema["create_node"]["required"]
     with pytest.raises(ValueError, match="task"):
         await mcp.call_tool("create_node", {"name": "forbidden"})
     assert calls == []
     gates, task = ready(tmp_path)
-    result = await mcp.call_tool("create_node", {"name": "allowed", "fx_task_id": task["task_id"]})
+    result = await mcp.call_tool("create_node", {"name": "allowed", "omnidcc_task_id": task["task_id"]})
     assert calls == ["allowed"] and "allowed" in str(result)
     assert gates.get(task["task_id"], detail=True)["edit_seq"] == 1
 
@@ -245,7 +245,7 @@ def test_rules_pagination_cannot_be_skipped(tmp_path):
     gates.update(task["task_id"], task["revision"], spec(tmp_path))
     gates.observe(
         task["task_id"],
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"offset": 999, "project_id": "p"},
         {"user_rules": [], "omitted_rules": 0, "next_offset": 999},
     )
@@ -260,7 +260,7 @@ def test_unread_source_and_truncated_module_do_not_count_as_full_read(tmp_path):
         )
     updated = gates.update(task["task_id"], task["revision"], spec(tmp_path))
     gates.observe(
-        task["task_id"], "fx_get_module_knowledge", {"module": "particles"}, {"truncated": True}
+        task["task_id"], "omnidcc_get_module_knowledge", {"module": "particles"}, {"truncated": True}
     )
     assert "module:particles" in gates.get(updated["task_id"])["missing"]
 
@@ -290,14 +290,14 @@ def test_large_module_uses_scoped_search_and_full_relevant_source(tmp_path):
     evidence(gates, task["task_id"])
     gates.observe(
         task["task_id"],
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"truncated": True},
     )
     assert "module:particles" in gates.get(task["task_id"])["missing"]
     gates.observe(
         task["task_id"],
-        "fx_get_memory",
+        "omnidcc_get_memory",
         {"memory_id": "a" * 32},
         {"memory_id": "a" * 32, "modules": ["particles"], "method": "完整方法"},
     )
@@ -312,14 +312,14 @@ def test_large_module_with_no_matching_memory_has_a_valid_fallback(tmp_path):
     evidence(gates, task["task_id"])
     gates.observe(
         task["task_id"],
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"truncated": True},
     )
     assert "module:particles" in gates.get(task["task_id"])["missing"]
     gates.observe(
         task["task_id"],
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"module": "particles", "query": "贴身粒子"},
         {"items": [], "total": 0},
     )
@@ -343,22 +343,22 @@ def test_nuke_full_memory_reads_are_scoped_by_payload_not_missing_software_argum
     task = gates.begin(definition)
     gates.observe(
         task["task_id"],
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"project_id": "p"},
         {"user_rules": [], "omitted_rules": 0, "next_offset": 0},
     )
     gates.observe(
         task["task_id"],
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "nuke", "module": "compositing"},
         {},
     )
     gates.observe(
-        task["task_id"], "fx_search_memory", {"software": "nuke", "query": "发光"}, {"items": []}
+        task["task_id"], "omnidcc_search_memory", {"software": "nuke", "query": "发光"}, {"items": []}
     )
     gates.observe(
         task["task_id"],
-        "fx_get_memory",
+        "omnidcc_get_memory",
         {"memory_id": "a" * 32},
         {"memory_id": "a" * 32, "software": "nuke", "modules": ["compositing"]},
     )
@@ -373,13 +373,13 @@ def test_empty_truncated_search_is_not_zero_matching_knowledge(tmp_path):
     evidence(gates, task["task_id"])
     gates.observe(
         task["task_id"],
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"truncated": True},
     )
     gates.observe(
         task["task_id"],
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"module": "particles", "query": "贴身粒子"},
         {"items": [], "truncated": True},
     )
@@ -398,7 +398,7 @@ def test_another_task_edit_invalidates_existing_save_and_checks(tmp_path):
 
 
 def test_changed_inputs_rules_and_live_settings_require_recheck(tmp_path):
-    from fx_agent.learning import LearningStore
+    from omnidcc.learning import LearningStore
 
     gates, task = ready(tmp_path)
     gates.authorize(task["task_id"], "houdini", task["endpoint"], task["scene_path"], {"fps": 24})
@@ -420,7 +420,7 @@ def test_changed_inputs_rules_and_live_settings_require_recheck(tmp_path):
 
 
 def test_endpoint_lock_prevents_parallel_writers(tmp_path):
-    from fx_agent.task_gates import endpoint_lock
+    from omnidcc.task_gates import endpoint_lock
 
     with endpoint_lock(tmp_path, "127.0.0.1:18186"), pytest.raises(ValueError, match="busy"):  # noqa: SIM117 - tests a second lock acquisition
         with endpoint_lock(tmp_path, "127.0.0.1:18186"):  # noqa: SIM117 - inner acquisition is the tested operation
@@ -441,7 +441,7 @@ async def test_failed_verification_invalidates_earlier_success(tmp_path):
     install_task_gates(mcp, "houdini", lambda: tmp_path / "data", live)
     gates, task = ready(tmp_path)
     gates.observe(task["task_id"], "verify_network", {}, {"healthy": True})
-    await mcp.call_tool("verify_network", {"fx_task_id": task["task_id"]})
+    await mcp.call_tool("verify_network", {"omnidcc_task_id": task["task_id"]})
     assert gates.get(task["task_id"], True)["verified_seq"] == -1
 
 
@@ -461,7 +461,7 @@ async def test_wrong_live_scene_cannot_supply_verification_receipt(tmp_path):
     install_task_gates(mcp, "houdini", lambda: tmp_path / "data", live)
     gates, task = ready(tmp_path)
     with pytest.raises(ValueError, match="Verification target"):
-        await mcp.call_tool("verify_network", {"fx_task_id": task["task_id"]})
+        await mcp.call_tool("verify_network", {"omnidcc_task_id": task["task_id"]})
     assert calls == [] and gates.get(task["task_id"], True)["verified_seq"] == -1
     await mcp.call_tool("verify_network", {})
     assert calls == ["verified"]
@@ -471,7 +471,7 @@ def test_real_conflict_shapes_create_questions(tmp_path):
     gates, task = ready(tmp_path)
     gates.observe(
         task["task_id"],
-        "fx_get_memory",
+        "omnidcc_get_memory",
         {"memory_id": "a" * 32},
         {"memory_id": "a" * 32, "conflict_memory_ids": ["b" * 32], "status": "disputed"},
     )
@@ -489,15 +489,15 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
     frames = [101]
 
     @mcp.tool()
-    def fx_get_production_rules(project_id: str) -> dict:
+    def omnidcc_get_production_rules(project_id: str) -> dict:
         return {"user_rules": [], "omitted_rules": 0, "next_offset": 0}
 
     @mcp.tool()
-    def fx_get_module_knowledge(module: str, software: str = "houdini") -> dict:
+    def omnidcc_get_module_knowledge(module: str, software: str = "houdini") -> dict:
         return {"module": module, "content": "existing baseline"}
 
     @mcp.tool()
-    def fx_search_memory(query: str) -> dict:
+    def omnidcc_search_memory(query: str) -> dict:
         return {"items": []}
 
     @mcp.tool()
@@ -528,10 +528,10 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
         image.write_bytes(b"test preview")
         return {"output_path": str(image)}
 
-    from fx_agent.data_api import fx_record_feedback
+    from omnidcc.data_api import omnidcc_record_feedback
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path / "data"))
-    mcp.tool()(fx_record_feedback)
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path / "data"))
+    mcp.tool()(omnidcc_record_feedback)
 
     async def live(_context):
         return "127.0.0.1:18186", str(scene), {"fps": 24}
@@ -542,18 +542,18 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
         result = await mcp.call_tool(name, args)
         return json.loads(result[0].text)
 
-    task = await call("fx_begin_task", {"spec": spec(tmp_path).model_dump()})
-    scope = {"fx_task_id": task["task_id"]}
+    task = await call("omnidcc_begin_task", {"spec": spec(tmp_path).model_dump()})
+    scope = {"omnidcc_task_id": task["task_id"]}
     for name, args in [
-        ("fx_get_production_rules", {"project_id": "p"}),
-        ("fx_get_module_knowledge", {"module": "particles"}),
-        ("fx_search_memory", {"query": "贴身能量"}),
+        ("omnidcc_get_production_rules", {"project_id": "p"}),
+        ("omnidcc_get_module_knowledge", {"module": "particles"}),
+        ("omnidcc_search_memory", {"query": "贴身能量"}),
         ("get_workflow_guide", {"topic": "discipline"}),
         ("get_workflow_guide", {"topic": "dopparticles"}),
     ]:
         await mcp.call_tool(name, args | scope)
     task = await call(
-        "fx_set_task_plan",
+        "omnidcc_set_task_plan",
         {
             "task_id": task["task_id"],
             "expected_revision": 1,
@@ -571,7 +571,7 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
     frames.append(125)
     await mcp.call_tool("capture_screenshot", scope)
     task = await call(
-        "fx_finish_task",
+        "omnidcc_finish_task",
         {
             "task_id": task["task_id"],
             "expected_revision": task["revision"],
@@ -583,7 +583,7 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
     gates = TaskGates(tmp_path / "data")
     finishes = gates.get(task["task_id"], True)["reviewed_previews"]
     assert {image["frame"] for image in finishes} == {101, 125}
-    from fx_agent.memory import MemoryStore
+    from omnidcc.memory import MemoryStore
 
     memory = MemoryStore(gates.root)
     lesson = dict(
@@ -612,7 +612,7 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
         "source_ref": "test chat",
         "expected_revision": 0,
     }
-    accepted = await call("fx_record_feedback", {"feedback": feedback} | scope)
+    accepted = await call("omnidcc_record_feedback", {"feedback": feedback} | scope)
     assert accepted["outcome"] == "accepted"
     verified = memory.submit(_task_id=task["task_id"], **lesson)
     assert verified["memory_id"] == candidate["memory_id"]
@@ -622,7 +622,7 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
     assert record["origin_feedback_id"] == accepted["feedback_id"]
     await mcp.call_tool("create_node", {"name": "new-draft"} | scope)
     with pytest.raises(ValueError, match="verified"):
-        await mcp.call_tool("fx_record_feedback", {"feedback": feedback} | scope)
-    await call("fx_record_feedback", {"feedback": feedback | {"outcome": "failed", "expected_revision": 1}})
+        await mcp.call_tool("omnidcc_record_feedback", {"feedback": feedback} | scope)
+    await call("omnidcc_record_feedback", {"feedback": feedback | {"outcome": "failed", "expected_revision": 1}})
     assert memory.get(verified["memory_id"], "p")["status"] == "needs_review"
     assert not memory.search(query=lesson["title"], software="houdini", module="particles")["items"]

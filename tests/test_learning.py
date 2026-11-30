@@ -8,7 +8,7 @@ import pytest
 
 
 def learning(root):
-    return importlib.import_module("fx_agent.learning").LearningStore(root)
+    return importlib.import_module("omnidcc.learning").LearningStore(root)
 
 
 def rule(**changes):
@@ -174,13 +174,13 @@ def test_dream_refuses_a_stale_snapshot_and_never_mutates_another_project(tmp_pa
 async def test_learning_tools_preserve_quotes_and_produce_retrievable_success(
     tmp_path, monkeypatch, record_preview
 ):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    server = importlib.import_module("fx_agent.server").get_server()
-    result = await server.call_tool("fx_record_user_rule", {"rule": rule()})
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    server = importlib.import_module("omnidcc.server").get_server()
+    result = await server.call_tool("omnidcc_record_user_rule", {"rule": rule()})
     assert json.loads(result[0].text)["revision"] == 1
-    result = await server.call_tool("fx_get_production_rules", {"project_id": "p"})
+    result = await server.call_tool("omnidcc_get_production_rules", {"project_id": "p"})
     assert json.loads(result[0].text)["user_rules"][0]["user_quote"] == rule()["user_quote"]
-    full_rule = await server.call_tool("fx_get_user_rule", {"rule_key": "cache-layout"})
+    full_rule = await server.call_tool("omnidcc_get_user_rule", {"rule_key": "cache-layout"})
     assert json.loads(full_rule[0].text)["user_quote"] == rule()["user_quote"]
     from test_task_gates import ready
 
@@ -190,25 +190,25 @@ async def test_learning_tools_preserve_quotes_and_produce_retrievable_success(
     record_preview(gates, task["task_id"])
     gates.finish(task["task_id"], task["revision"], "", "测试中已核对渲染预览")
     result = await server.call_tool(
-        "fx_record_feedback",
+        "omnidcc_record_feedback",
         {
             "feedback": feedback(
                 outcome="accepted",
                 user_quote="这个版本可以，保存该方案",
                 modules=["lighting", "pyro"],
             ),
-            "fx_task_id": task["task_id"],
+            "omnidcc_task_id": task["task_id"],
         },
     )
     feedback_id = json.loads(result[0].text)["feedback_id"]
     expanded = await server.call_tool(
-        "fx_get_feedback", {"project_id": "p", "feedback_id": feedback_id}
+        "omnidcc_get_feedback", {"project_id": "p", "feedback_id": feedback_id}
     )
     assert json.loads(expanded[0].text)["outcome"] == "accepted"
-    result = await server.call_tool("fx_get_learning_history", {"project_id": "p", "shot_id": "s"})
+    result = await server.call_tool("omnidcc_get_learning_history", {"project_id": "p", "shot_id": "s"})
     assert json.loads(result[0].text)["items"][0]["feedback_id"] == feedback_id
     result = await server.call_tool(
-        "fx_finalize_learning",
+        "omnidcc_finalize_learning",
         {
             "feedback_id": feedback_id,
             "project_id": "p",
@@ -216,7 +216,7 @@ async def test_learning_tools_preserve_quotes_and_produce_retrievable_success(
             "reason": "保留层次",
             "applies_when": "逆光烟尘",
             "modules": ["lighting"],
-            "fx_task_id": task["task_id"],
+            "omnidcc_task_id": task["task_id"],
         },
     )
     learned = json.loads(result[0].text)
@@ -224,7 +224,7 @@ async def test_learning_tools_preserve_quotes_and_produce_retrievable_success(
     assert [Path(path).as_posix() for path in learned["module_guides"]["updated_paths"]] == [
         "modules/global/houdini/lighting.md"
     ]
-    result = await server.call_tool("fx_dream_memory", {"project_id": "p"})
+    result = await server.call_tool("omnidcc_dream_memory", {"project_id": "p"})
     assert json.loads(result[0].text)["active_memories"] == 1
 
 
@@ -300,11 +300,11 @@ def test_dream_index_can_be_reset_after_the_project_grows_past_plan_limit(tmp_pa
 async def test_rules_fast_path_enforces_same_budget_and_scope_validation(tmp_path, monkeypatch):
     from mcp.server.fastmcp.exceptions import ToolError
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    server = importlib.import_module("fx_agent.server").get_server()
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    server = importlib.import_module("omnidcc.server").get_server()
     for args in ({"max_chars": 1}, {"project_id": "\x00"}, {"offset": -1}):
         with pytest.raises(ToolError):
-            await server.call_tool("fx_get_production_rules", args)
+            await server.call_tool("omnidcc_get_production_rules", args)
     assert not (tmp_path / "memory.sqlite3").exists()
 
 

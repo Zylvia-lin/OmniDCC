@@ -2,8 +2,8 @@
 
 import pytest
 
-from fx_agent.handoff import RenderIssues
-from fx_agent.store import compact
+from omnidcc.handoff import RenderIssues
+from omnidcc.store import compact
 
 
 def report(store):

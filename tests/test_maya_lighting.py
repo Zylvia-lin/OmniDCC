@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def lighting(monkeypatch):
-    folder = ROOT / "integrations/maya/shared/fx_maya_bridge"
+    folder = ROOT / "integrations/maya/shared/omnidcc_maya_bridge"
     package = types.ModuleType("lighting_test")
     package.__path__ = [str(folder)]
     monkeypatch.setitem(sys.modules, "lighting_test", package)

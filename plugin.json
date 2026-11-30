@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "fx-agent",
+  "name": "omnidcc",
   "version": "0.1.0",
-  "description": "面向 Houdini / Nuke / Maya 的 FX 制作工作台，沉淀纯文本通用经验并直连外部特效模板库。",
+  "description": "面向 Houdini / Nuke / Maya 等多款 DCC 软件的本地 MCP 制作工作台，沉淀可复用经验并支持跨软件协同。",
   "author": {"name": "Zylvia-lin"},
-  "repository": "https://github.com/Zylvia-lin/fx-agent"
+  "repository": "https://github.com/Zylvia-lin/OmniDCC"
 }

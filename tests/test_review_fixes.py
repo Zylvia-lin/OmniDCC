@@ -10,11 +10,11 @@ from types import SimpleNamespace
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from fx_agent.baselines import sync_baselines
-from fx_agent.install_config import mcp_servers_json
-from fx_agent.production_rules import production_rules
-from fx_agent.store import Store
-from fx_agent.task_gates import TaskGates, TaskSpec, install_task_gates, is_untitled_scene
+from omnidcc.baselines import sync_baselines
+from omnidcc.install_config import mcp_servers_json
+from omnidcc.production_rules import production_rules
+from omnidcc.store import Store
+from omnidcc.task_gates import TaskGates, TaskSpec, install_task_gates, is_untitled_scene
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,13 +41,13 @@ def _observe_base(gates: TaskGates, task_id: str, *, module_truncated: bool = Fa
     gates.observe(task_id, "get_workflow_guide", {"topic": "dopparticles"}, "ok")
     gates.observe(
         task_id,
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"project_id": "proj", "offset": 0},
         {"user_rules": [], "omitted_rules": 0, "next_offset": 0, "software": "houdini"},
     )
     gates.observe(
         task_id,
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"text": "trimmed", "truncated": module_truncated},
     )
@@ -60,7 +60,7 @@ def test_task_gate_truncated_module_clears_with_non_empty_search_and_no_match_re
     _observe_base(gates, tid, module_truncated=True)
     gates.observe(
         tid,
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"software": "houdini", "module": "particles", "query": "能量粒子"},
         {"items": [{"memory_id": "m1", "title": "旧方案"}], "truncated": False},
     )
@@ -89,7 +89,7 @@ async def test_task_gate_allows_save_as_from_untitled_scene(tmp_path):
     _observe_base(gates, tid)
     gates.observe(
         tid,
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"software": "houdini", "module": "particles", "query": "能量粒子"},
         {"items": []},
     )
@@ -116,7 +116,7 @@ async def test_task_gate_allows_save_as_from_untitled_scene(tmp_path):
 
     install_task_gates(mcp, "houdini", lambda: data, live_target)
     # Saving from untitled.hip into the task's registered target path must be allowed.
-    await mcp.call_tool("save_scene", {"file_path": str(target), "fx_task_id": tid})
+    await mcp.call_tool("save_scene", {"file_path": str(target), "omnidcc_task_id": tid})
     assert saved == [str(target)]
 
 
@@ -126,7 +126,7 @@ def test_task_gate_module_conflict_does_not_auto_block_task(tmp_path):
     tid = task["task_id"]
     gates.observe(
         tid,
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"text": "notes", "has_conflict": True, "conflict_memory_ids": ["mem-a", "mem-b"]},
     )
@@ -143,26 +143,26 @@ def test_task_gate_deduplicates_rules_and_normalizes_module_alias(tmp_path):
     # First read full rules page at offset 0, then a narrower truncated read at offset 0.
     gates.observe(
         tid,
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"project_id": "proj", "offset": 0, "max_chars": 12000},
         {"user_rules": [], "omitted_rules": 0, "next_offset": 0, "software": "houdini"},
     )
     gates.observe(
         tid,
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"project_id": "proj", "offset": 0, "max_chars": 200},
         {"user_rules": [], "omitted_rules": 2, "next_offset": 1, "software": "houdini"},
     )
     gates.observe(
         tid,
-        "fx_get_module_knowledge",
+        "omnidcc_get_module_knowledge",
         {"software": "houdini", "module": "particles"},
         {"text": "trimmed", "truncated": True},
     )
     # Alias 'pop' should normalize to canonical 'particles'.
     gates.observe(
         tid,
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"software": "houdini", "module": "pop", "query": "能量粒子"},
         {"items": [], "truncated": False},
     )
@@ -186,7 +186,7 @@ def test_task_gate_incremental_update_preserves_unaffected_evidence(tmp_path):
     _observe_base(gates, tid)
     gates.observe(
         tid,
-        "fx_search_memory",
+        "omnidcc_search_memory",
         {"software": "houdini", "module": "particles", "query": "能量粒子"},
         {"items": []},
     )
@@ -217,15 +217,15 @@ async def test_render_view_start_requires_task_gate(tmp_path):
     mcp = FastMCP("test-houdini")
 
     @mcp.tool()
-    def fx_render_view_start(rop_path: str = "/out/mantra1") -> dict:
+    def omnidcc_render_view_start(rop_path: str = "/out/mantra1") -> dict:
         return {"started": rop_path}
 
     async def live_target(_ctx):
         return "127.0.0.1:18186", str(tmp_path / "shot.hip"), {"fps": 24.0}
 
     install_task_gates(mcp, "houdini", lambda: tmp_path / "data", live_target)
-    with pytest.raises(Exception, match="fx_task_id"):
-        await mcp.call_tool("fx_render_view_start", {"rop_path": "/out/mantra1"})
+    with pytest.raises(Exception, match="omnidcc_task_id"):
+        await mcp.call_tool("omnidcc_render_view_start", {"rop_path": "/out/mantra1"})
 
 
 def test_baselines_stale_lock_recovery(tmp_path):
@@ -255,7 +255,7 @@ def test_houdini_startup_csrf_guard_and_fail_closed_bind(monkeypatch):
     with pytest.raises(PermissionError):
         app.handle_api(SimpleNamespace(headers={"Origin": "https://evil.example"}))
     # Non-browser localhost request without Origin/Sec-Fetch-Site passes.
-    monkeypatch.delenv("FX_AGENT_HOUDINI_TOKEN", raising=False)
+    monkeypatch.delenv("OMNIDCC_HOUDINI_TOKEN", raising=False)
     assert app.handle_api(SimpleNamespace(headers={})) == "ok"
     # Fail-closed bind when hwebserver.setSettingsForPort fails.
     with pytest.raises(RuntimeError):
@@ -266,7 +266,7 @@ def test_nuke_bridge_preserves_selection_on_create_node(monkeypatch):
     nuke_dir = str(ROOT / "integrations/nuke")
     if nuke_dir not in sys.path:
         sys.path.insert(0, nuke_dir)
-    import fx_agent_nuke_graph as graph_mod
+    import omnidcc_nuke_graph as graph_mod
 
     class FakeNode:
         def __init__(self, name, sel=False):
@@ -377,10 +377,10 @@ def test_maya_bridge_windows_save_path_and_encode_fallback(tmp_path, monkeypatch
     monkeypatch.setitem(sys.modules, "maya", SimpleNamespace(cmds=fake, utils=FakeUtils))
     monkeypatch.setitem(sys.modules, "maya.cmds", fake)
     monkeypatch.setitem(sys.modules, "maya.utils", FakeUtils)
-    sys.modules.pop("fx_maya_bridge.lighting", None)
-    import fx_maya_bridge as bridge_mod
+    sys.modules.pop("omnidcc_maya_bridge.lighting", None)
+    import omnidcc_maya_bridge as bridge_mod
 
-    maya_lighting = importlib.import_module("fx_maya_bridge.lighting")
+    maya_lighting = importlib.import_module("omnidcc_maya_bridge.lighting")
     res = maya_lighting.dispatch("save_scene", {"path": r"C:\Projects\Shot\scene.ma"})
     assert fake.saved is True
     assert res["path"] == "C:/Projects/Shot/scene.ma"
@@ -413,24 +413,24 @@ def test_install_config_mcp_servers_json_and_nuke_menu_data_root(tmp_path):
     cfg = mcp_servers_json(
         ROOT, tmp_path / "data", houdini_port=18186, nuke_port=8187, maya_ports=[18190]
     )
-    assert set(cfg["mcpServers"]) == {"fx-agent", "fx-nuke", "fx-maya"}
-    assert cfg["mcpServers"]["fx-nuke"]["env"]["FX_AGENT_DATA_ROOT"] == str(tmp_path / "data")
+    assert set(cfg["mcpServers"]) == {"omnidcc-houdini", "omnidcc-nuke", "omnidcc-maya"}
+    assert cfg["mcpServers"]["omnidcc-nuke"]["env"]["OMNIDCC_DATA_ROOT"] == str(tmp_path / "data")
 
     spec = importlib.util.spec_from_file_location("install_nuke_reg", ROOT / "scripts/install_nuke.py")
     inst = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(inst)
     menu = inst.menu_content("", ROOT, 8187, data_root=tmp_path / "custom_data")
-    assert "FX_AGENT_DATA_ROOT" in menu
+    assert "OMNIDCC_DATA_ROOT" in menu
     assert "custom_data" in menu
 
 
 @pytest.mark.asyncio
 async def test_prepare_task_brief_auto_paginates_all_production_rules(tmp_path, monkeypatch):
-    from fx_agent.data_api import fx_prepare_task_brief
-    from fx_agent.learning import LearningStore
-    from fx_agent.task_gates import TaskGates, TaskSpec
+    from omnidcc.data_api import omnidcc_prepare_task_brief
+    from omnidcc.learning import LearningStore
+    from omnidcc.task_gates import TaskGates, TaskSpec
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     store = LearningStore(tmp_path)
     for i in range(25):
         store.record_rule(
@@ -457,19 +457,19 @@ async def test_prepare_task_brief_auto_paginates_all_production_rules(tmp_path, 
             modules=["particles"],
         )
     )
-    from fx_agent.store import compact
+    from omnidcc.store import compact
 
     tid = task["task_id"]
-    brief = await fx_prepare_task_brief(tid, max_chars=2048)
+    brief = await omnidcc_prepare_task_brief(tid, max_chars=2048)
     assert len(compact(brief)) <= 2048
     assert "rules" in brief["task_state"]["missing"]
-    assert "fx_get_production_rules" in brief["deferred_reads"]
-    brief = await fx_prepare_task_brief(tid, max_chars=16000)
+    assert "omnidcc_get_production_rules" in brief["deferred_reads"]
+    brief = await omnidcc_prepare_task_brief(tid, max_chars=16000)
     assert len(compact(brief)) <= 16000
     assert brief["production_rules"]["omitted_rules"] == 0
     assert len(brief["production_rules"]["user_rules"]) == 25
     assert "rules" not in brief["task_state"]["missing"]
-    shorter = await fx_prepare_task_brief(tid, max_chars=2048)
+    shorter = await omnidcc_prepare_task_brief(tid, max_chars=2048)
     assert shorter["production_rules"]["omitted_rules"] > 0
     assert "rules" not in shorter["task_state"]["missing"]
     gates.authorize(tid, "houdini", task["endpoint"], task["scene_path"])
@@ -477,7 +477,7 @@ async def test_prepare_task_brief_auto_paginates_all_production_rules(tmp_path, 
 
 @pytest.mark.asyncio
 async def test_houdini_csrf_guard_protects_foreign_reason_endpoints_and_client_token(monkeypatch):
-    from fx_agent.production import ProductionBridge
+    from omnidcc.production import ProductionBridge
 
     spec = importlib.util.spec_from_file_location(
         "houdini_startup_guard_test", ROOT / "integrations/houdini/startup/startup.py"
@@ -513,33 +513,33 @@ async def test_houdini_csrf_guard_protects_foreign_reason_endpoints_and_client_t
             return {"commands": ["a"]}
 
     app = FakeUpstreamApp()
-    monkeypatch.setenv("FX_AGENT_HOUDINI_TOKEN", "secret-token-123")
+    monkeypatch.setenv("OMNIDCC_HOUDINI_TOKEN", "secret-token-123")
     mod._install_csrf_guard(app)
 
     # _foreign_request_reason rejects missing token and Sec-Fetch-Site: cross-site.
     assert app._foreign_request_reason(SimpleNamespace(headers={})) is not None
     assert (
         app._foreign_request_reason(
-            SimpleNamespace(headers={"X-FX-Houdini-Token": "secret-token-123", "Sec-Fetch-Site": "cross-site"})
+            SimpleNamespace(headers={"X-OmniDCC-Houdini-Token": "secret-token-123", "Sec-Fetch-Site": "cross-site"})
         )
         is not None
     )
     assert (
         app._foreign_request_reason(
-            SimpleNamespace(headers={"X-FX-Houdini-Token": "secret-token-123"})
+            SimpleNamespace(headers={"X-OmniDCC-Houdini-Token": "secret-token-123"})
         )
         is None
     )
     # session_info and list_commands are guarded and re-registered.
     assert "forbidden" in registered[("mcp", "session_info")](SimpleNamespace(headers={}))
     assert registered[("mcp", "list_commands")](
-        SimpleNamespace(headers={"X-FX-Houdini-Token": "secret-token-123"})
+        SimpleNamespace(headers={"X-OmniDCC-Houdini-Token": "secret-token-123"})
     ) == {"commands": ["a"]}
 
-    # ProductionBridge attaches X-FX-Houdini-Token when configured.
+    # ProductionBridge attaches X-OmniDCC-Houdini-Token when configured.
     bridge = ProductionBridge(host="127.0.0.1", port=18186)
     client = await bridge._get_client()
-    assert client.headers.get("X-FX-Houdini-Token") == "secret-token-123"
+    assert client.headers.get("X-OmniDCC-Houdini-Token") == "secret-token-123"
     await client.aclose()
 
     # stop() triggers hwebserver.requestShutdown() when available.
@@ -555,7 +555,7 @@ async def test_houdini_csrf_guard_protects_foreign_reason_endpoints_and_client_t
 
 
 def test_nuke_disconnect_closes_upstream_sock_attribute(monkeypatch):
-    from fx_agent.nuke_server import SerializedConnection
+    from omnidcc.nuke_server import SerializedConnection
 
     events = []
 
@@ -585,7 +585,7 @@ def test_nuke_bounded_client_socket_enforces_stop_and_frame_limits():
     nuke_dir = str(ROOT / "integrations/nuke")
     if nuke_dir not in sys.path:
         sys.path.insert(0, nuke_dir)
-    import fx_agent_nuke as nuke_mod
+    import omnidcc_nuke as nuke_mod
 
     timeouts = []
 

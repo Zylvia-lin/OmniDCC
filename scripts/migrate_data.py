@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from fx_agent.migration import migrate_data
+from omnidcc.migration import migrate_data
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

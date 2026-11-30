@@ -34,7 +34,7 @@ jobs:
           uv run --no-sync pytest -m 'not live'
       - name: Verify MCP entry points
         env:
-          FX_AGENT_DATA_ROOT: "${{ runner.temp }}/fx-agent-cache"
+          OMNIDCC_DATA_ROOT: "${{ runner.temp }}/omnidcc-cache"
         run: |
           uv run --no-sync python scripts/check_houdini.py --mcp-only
           uv run --no-sync python scripts/check_nuke.py --mock
@@ -49,9 +49,9 @@ jobs:
           wheel, = Path("dist").glob("*.whl")
           source, = Path("dist").glob("*.tar.gz")
           with zipfile.ZipFile(wheel) as archive:
-              assert "fx_agent/shared_experiences.json" in archive.namelist()
+              assert "omnidcc/shared_experiences.json" in archive.namelist()
               assert not any(name.endswith((".sqlite", ".sqlite3", ".db")) for name in archive.namelist())
           with tarfile.open(source) as archive:
-              assert any(name.endswith("/src/fx_agent/shared_experiences.json") for name in archive.getnames())
+              assert any(name.endswith("/src/omnidcc/shared_experiences.json") for name in archive.getnames())
               assert not any(name.endswith((".sqlite", ".sqlite3", ".db")) for name in archive.getnames())
           '@ | python -

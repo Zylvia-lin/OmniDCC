@@ -3,17 +3,17 @@
 import argparse
 import logging
 
-from fx_agent import __version__
+from omnidcc import __version__
 
 
 def main() -> None:
     """Start the MCP service, or handle explicit CLI options without connecting."""
-    parser = argparse.ArgumentParser(description="FX Agent local MCP workstation")
+    parser = argparse.ArgumentParser(description="OmniDCC local MCP workstation")
     parser.add_argument("--version", action="version", version=__version__)
     parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    from fx_agent.server import get_server
-    from fx_agent.shared_knowledge import prepare_local_data
+    from omnidcc.server import get_server
+    from omnidcc.shared_knowledge import prepare_local_data
 
     prepare_local_data()
     get_server().run(transport="stdio")

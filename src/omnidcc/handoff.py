@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from fx_agent.store import Identifier, Store, compact, scope_id
+from omnidcc.store import Identifier, Store, compact, scope_id
 
 Evidence = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Status = Literal["open", "investigating", "awaiting_nuke_review", "closed"]

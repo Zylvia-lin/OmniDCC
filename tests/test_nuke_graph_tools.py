@@ -51,7 +51,7 @@ class Node:
 
 @pytest.fixture
 def graph(monkeypatch, tmp_path):
-    path = Path(__file__).resolve().parents[1] / "integrations/nuke/fx_agent_nuke_graph.py"
+    path = Path(__file__).resolve().parents[1] / "integrations/nuke/omnidcc_nuke_graph.py"
     spec = importlib.util.spec_from_file_location("graph_tool_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -373,7 +373,7 @@ def test_existing_dot_final_position_is_reserved(graph):
 
 
 def test_block_translation_preserves_local_arrangement_and_inputs():
-    from fx_agent.nuke_graph_tools import register
+    from omnidcc.nuke_graph_tools import register
 
     registered, calls = {}, []
     class Registry:

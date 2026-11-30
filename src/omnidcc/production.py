@@ -9,8 +9,8 @@ from typing import Any
 
 from fxhoudinimcp.bridge import HoudiniBridge
 
-from fx_agent.production_rules import CACHE_PATH
-from fx_agent.production_rules import production_rules as production_rules
+from omnidcc.production_rules import CACHE_PATH
+from omnidcc.production_rules import production_rules as production_rules
 
 FILE_PARMS = frozenset({"file", "filename", "fileName", "filepath", "file_path", "texture", "tex0"})
 CHECKED_COMMANDS = frozenset(
@@ -190,18 +190,18 @@ class ProductionBridge(HoudiniBridge):
 
     async def _get_client(self):
         client = await super()._get_client()
-        token = os.environ.get("FX_AGENT_HOUDINI_TOKEN")
+        token = os.environ.get("OMNIDCC_HOUDINI_TOKEN")
         if token:
-            client.headers["X-FX-Houdini-Token"] = token
+            client.headers["X-OmniDCC-Houdini-Token"] = token
         else:
-            client.headers.pop("X-FX-Houdini-Token", None)
+            client.headers.pop("X-OmniDCC-Houdini-Token", None)
         return client
 
     async def _reset_client(self):
         client = await super()._reset_client()
-        token = os.environ.get("FX_AGENT_HOUDINI_TOKEN")
+        token = os.environ.get("OMNIDCC_HOUDINI_TOKEN")
         if token:
-            client.headers["X-FX-Houdini-Token"] = token
+            client.headers["X-OmniDCC-Houdini-Token"] = token
         return client
 
     async def execute(self, command: str, params=None, timeout=None):

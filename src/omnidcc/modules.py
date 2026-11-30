@@ -63,7 +63,7 @@ MAYA = {key: (label, None) for key, label in (
     ("general", "通用"), ("unclassified", "未分类旧记录"),
 )}
 CATALOGS = {"houdini": HOUDINI, "nuke": NUKE, "maya": MAYA}
-WORKFLOW_SKILLS = {"houdini": "fx-workflow", "nuke": "nuke-workflow", "maya": "maya-workflow"}
+WORKFLOW_SKILLS = {"houdini": "houdini-workflow", "nuke": "nuke-workflow", "maya": "maya-workflow"}
 
 ALIASES = {
     "pop": "particles",
@@ -99,7 +99,7 @@ def normalize_modules(values: list[str], software: str) -> list[str]:
     keys = (value.strip().casefold() for value in values)
     normalized = sorted({aliases.get(key, key) for key in keys})
     if not normalized or len(normalized) > 4 or any(value not in catalog for value in normalized):
-        raise ValueError("Unknown module or too many modules; read fx_get_module_catalog")
+        raise ValueError("Unknown module or too many modules; read omnidcc_get_module_catalog")
     if "unclassified" in normalized and len(normalized) > 1:
         raise ValueError("Unclassified cannot be mixed with known modules")
     return normalized
@@ -107,7 +107,7 @@ def normalize_modules(values: list[str], software: str) -> list[str]:
 
 def require_classified_modules(modules: list[str]) -> None:
     if "unclassified" in modules:
-        raise ValueError("Choose a module for this work using fx_get_module_catalog")
+        raise ValueError("Choose a module for this work using omnidcc_get_module_catalog")
     if "general" in modules and len(modules) > 1:
         raise ValueError("Use general alone for software-wide experience; otherwise select specific modules")
 
@@ -120,7 +120,7 @@ def module_catalog(software: str = "houdini") -> dict:
         "software": software,
         "guidelines_are_learned_experience": False,
         "guide_tool": "get_workflow_guide" if software == "houdini" else None,
-        "learned_guide_tool": "fx_get_module_knowledge",
+        "learned_guide_tool": "omnidcc_get_module_knowledge",
         "update_policy": "verified_global_text_experiences",
         "classification": {
             "owner": "host_assistant",

@@ -23,12 +23,12 @@ def _viewer(name, create=False):
 
 
 def _records():
-    if not hasattr(hou.session, '_fx_render_view_records'):
-        hou.session._fx_render_view_records = {}
-    return hou.session._fx_render_view_records
+    if not hasattr(hou.session, '_omnidcc_render_view_records'):
+        hou.session._omnidcc_render_view_records = {}
+    return hou.session._omnidcc_render_view_records
 
 
-def start(node_path, pane_name='FX_Render_View', frame=None, preview=False):
+def start(node_path, pane_name='OmniDCC_Render_View', frame=None, preview=False):
     rop = hou.node(node_path)
     if rop is None or not isinstance(rop, hou.RopNode):
         raise ValueError('Expected an existing render output node')
@@ -48,7 +48,7 @@ def start(node_path, pane_name='FX_Render_View', frame=None, preview=False):
     return {'state': 'requested', 'pane': pane_name, 'preview': viewer.isPreviewOn(), **record}
 
 
-def status(pane_name='FX_Render_View'):
+def status(pane_name='OmniDCC_Render_View'):
     viewer = _viewer(pane_name)
     rop = viewer.ropNode()
     record = _records().get(pane_name, {})
@@ -63,7 +63,7 @@ def status(pane_name='FX_Render_View'):
     return result
 
 
-def save(output_path, pane_name='FX_Render_View', token=None, overwrite=False):
+def save(output_path, pane_name='OmniDCC_Render_View', token=None, overwrite=False):
     viewer = _viewer(pane_name)
     state = status(pane_name)
     if viewer.isRendering():
@@ -137,7 +137,7 @@ def save(output_path, pane_name='FX_Render_View', token=None, overwrite=False):
             'nonfinite_pixels': invalid}
 
 
-def stop(pane_name='FX_Render_View', token=None):
+def stop(pane_name='OmniDCC_Render_View', token=None):
     viewer = _viewer(pane_name)
     record = _records().get(pane_name, {})
     if token is not None and token != record.get('token'):

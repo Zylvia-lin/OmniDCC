@@ -1,6 +1,6 @@
 # Render View 单帧核验接口
 
-新增 `fx_render_view_start`、`fx_render_view_status`、`fx_render_view_save` 和 `fx_render_view_stop`。
+新增 `omnidcc_render_view_start`、`omnidcc_render_view_status`、`omnidcc_render_view_save` 和 `omnidcc_render_view_stop`。
 接口使用原生 `hou.IPRViewer`，通过上游 bridge 在 Houdini 主线程执行，不改写 ROP 参数、不绕过节点与缓存工具。
 默认关闭自动更新和 IPR 草稿预览，按选定 ROP 渲染当前单帧。运行中的渲染不会被后续 start 隐式替换。
 

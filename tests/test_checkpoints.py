@@ -8,7 +8,7 @@ import pytest
 
 
 def store_at(path):
-    return importlib.import_module("fx_agent.store").Store(path)
+    return importlib.import_module("omnidcc.store").Store(path)
 
 
 def save(store, **changes):
@@ -128,10 +128,10 @@ def test_context_is_bounded_and_can_return_only_changes(tmp_path):
 
 @pytest.mark.asyncio
 async def test_checkpoint_tools_use_configured_persistent_root(tmp_path, monkeypatch):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    server = importlib.import_module("fx_agent.server").get_server()
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    server = importlib.import_module("omnidcc.server").get_server()
     result = await server.call_tool(
-        "fx_save_checkpoint",
+        "omnidcc_save_checkpoint",
         {
             "project_id": "p",
             "shot_id": "s",
@@ -142,5 +142,5 @@ async def test_checkpoint_tools_use_configured_persistent_root(tmp_path, monkeyp
         },
     )
     assert json.loads(result[0].text)["revision"] == 1
-    result = await server.call_tool("fx_get_context", {"project_id": "p", "shot_id": "s"})
+    result = await server.call_tool("omnidcc_get_context", {"project_id": "p", "shot_id": "s"})
     assert json.loads(result[0].text)["checkpoint"]["summary"] == "draft"

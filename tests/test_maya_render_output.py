@@ -11,7 +11,7 @@ import pytest
 
 
 def render_tool(monkeypatch, send):
-    from fx_agent.maya import server
+    from omnidcc.maya import server
 
     monkeypatch.setattr(server, 'register_shared_tools', lambda mcp: None)
     connection = SimpleNamespace(send=Mock(side_effect=send), failed=False)
@@ -77,10 +77,10 @@ def test_monitoring_exception_locks_unknown_operation(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_render_keeps_its_maya_session_when_selection_changes(monkeypatch, tmp_path):
-    from fx_agent.maya import client, server
-    from fx_agent.task_gates import TaskSpec
+    from omnidcc.maya import client, server
+    from omnidcc.task_gates import TaskSpec
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     first = {"port": 18770, "pid": 71, "session_id": "a", "scene_path": str(tmp_path / "a.ma")}
     second = {"port": 18771, "pid": 72, "session_id": "b", "scene_path": str(tmp_path / "b.ma")}
     sessions = {target["port"]: target for target in (first, second)}
@@ -117,11 +117,11 @@ async def test_render_keeps_its_maya_session_when_selection_changes(monkeypatch,
     spec = TaskSpec(project_id="p", shot_id="s", software="maya", kind="quick_tweak",
                     scene_path=first["scene_path"], endpoint="127.0.0.1:18770", goal="preview",
                     acceptance=["visible"], budget="preview", modules=["lighting"])
-    task = await call("fx_begin_task", {"spec": spec.model_dump()})
-    await call("fx_prepare_task_brief", {"task_id": task["task_id"]})
+    task = await call("omnidcc_begin_task", {"spec": spec.model_dump()})
+    await call("omnidcc_prepare_task_brief", {"task_id": task["task_id"]})
     render = asyncio.create_task(call("render_maya_frame", {
         "renderer": "arnold", "camera": "persp", "frame": 1, "output_dir": str(tmp_path),
-        "fx_task_id": task["task_id"], "timeout": 5,
+        "omnidcc_task_id": task["task_id"], "timeout": 5,
     }))
     try:
         assert await asyncio.to_thread(first_poll.wait, 3)

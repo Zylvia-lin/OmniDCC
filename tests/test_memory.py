@@ -8,7 +8,7 @@ import pytest
 
 
 def memories(root):
-    return importlib.import_module("fx_agent.memory").MemoryStore(root)
+    return importlib.import_module("omnidcc.memory").MemoryStore(root)
 
 
 def experience(**changes):
@@ -240,7 +240,7 @@ def test_search_uses_a_consistent_snapshot_when_correction_happens_mid_read(tmp_
 
 
 def test_database_upgrade_preserves_existing_checkpoint(tmp_path):
-    module = importlib.import_module("fx_agent.store")
+    module = importlib.import_module("omnidcc.store")
     store = module.Store(tmp_path)
     store.save_checkpoint(
         project_id="p",
@@ -258,16 +258,16 @@ def test_database_upgrade_preserves_existing_checkpoint(tmp_path):
 
 @pytest.mark.asyncio
 async def test_memory_tools_return_summary_then_expand_on_request(tmp_path, monkeypatch):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    server = importlib.import_module("fx_agent.server").get_server()
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    server = importlib.import_module("omnidcc.server").get_server()
     result = await server.call_tool(
-        "fx_submit_experience", {"experience": experience(source_type="user", modules=["lighting"])}
+        "omnidcc_submit_experience", {"experience": experience(source_type="user", modules=["lighting"])}
     )
     memory_id = json.loads(result[0].text)["memory_id"]
-    result = await server.call_tool("fx_search_memory", {"project_id": "广告A", "query": "逆光"})
+    result = await server.call_tool("omnidcc_search_memory", {"project_id": "广告A", "query": "逆光"})
     assert json.loads(result[0].text)["items"][0]["memory_id"] == memory_id
     result = await server.call_tool(
-        "fx_get_memory", {"project_id": "广告A", "memory_id": memory_id}
+        "omnidcc_get_memory", {"project_id": "广告A", "memory_id": memory_id}
     )
     assert json.loads(result[0].text)["reason"] == experience()["reason"]
 

@@ -55,7 +55,7 @@ class Store:
         return (str(self.path), stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size)
 
     def __init__(self, root: Path):
-        from fx_agent.config import database_path
+        from omnidcc.config import database_path
 
         self.root = root.resolve()
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)

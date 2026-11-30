@@ -1,4 +1,4 @@
-"""Shared pytest fixtures and environment isolation for FX Agent tests."""
+"""Shared pytest fixtures and environment isolation for OmniDCC tests."""
 
 import importlib.util
 import sys
@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import pytest
 
 _ENV_VARS = (
-    "FX_AGENT_LOCAL_ROOT",
-    "FX_AGENT_TOOL_PROFILE",
-    "FX_AGENT_HOUDINI_HIDE_GROUPS",
-    "FX_AGENT_EMBEDDING_URL",
-    "FX_AGENT_EMBEDDING_MODEL",
-    "FX_AGENT_EMBEDDING_API_KEY",
+    "OMNIDCC_LOCAL_ROOT",
+    "OMNIDCC_TOOL_PROFILE",
+    "OMNIDCC_HOUDINI_HIDE_GROUPS",
+    "OMNIDCC_EMBEDDING_URL",
+    "OMNIDCC_EMBEDDING_MODEL",
+    "OMNIDCC_EMBEDDING_API_KEY",
 )
 
 
@@ -124,7 +124,7 @@ class NukeNode:
 @pytest.fixture
 def graph(monkeypatch, tmp_path):
     """Synthetic Nuke graph fixture shared across Nuke graph and selection tests."""
-    path = Path(__file__).resolve().parents[1] / "integrations/nuke/fx_agent_nuke_graph.py"
+    path = Path(__file__).resolve().parents[1] / "integrations/nuke/omnidcc_nuke_graph.py"
     spec = importlib.util.spec_from_file_location("graph_tool_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

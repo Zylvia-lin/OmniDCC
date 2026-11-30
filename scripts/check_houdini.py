@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from fx_agent.config import DEFAULT_HOUDINI_PORT
+from omnidcc.config import DEFAULT_HOUDINI_PORT
 
 
 async def main(mcp_only: bool = False) -> None:
@@ -23,7 +23,7 @@ async def main(mcp_only: bool = False) -> None:
         "PYTHONUTF8": "1",
     }
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "fx_agent"], cwd=str(root), env=env
+        command=sys.executable, args=["-m", "omnidcc"], cwd=str(root), env=env
     )
     async with (
         stdio_client(params) as (reader, writer),
@@ -36,7 +36,7 @@ async def main(mcp_only: bool = False) -> None:
             "tool_count": len(tools.tools),
             "checks": {},
         }
-        checks = ("fx_status", "fx_get_production_rules")
+        checks = ("omnidcc_status", "omnidcc_get_production_rules")
         if not mcp_only:
             checks += ("get_houdini_connection_status", "get_scene_info")
         summary["houdini_checked"] = not mcp_only

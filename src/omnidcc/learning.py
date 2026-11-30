@@ -8,12 +8,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from fx_agent.memory import MemoryStore, validate_text_only_hygiene
-from fx_agent.module_guides import refresh_guides
-from fx_agent.modules import MODULE_MATCH_SQL, normalize_modules, require_classified_modules
-from fx_agent.production_rules import production_rules
-from fx_agent.store import Identifier, compact, scope_id
-from fx_agent.task_gates import TaskGates, require_feedback_scope, require_verified_production
+from omnidcc.memory import MemoryStore, validate_text_only_hygiene
+from omnidcc.module_guides import refresh_guides
+from omnidcc.modules import MODULE_MATCH_SQL, normalize_modules, require_classified_modules
+from omnidcc.production_rules import production_rules
+from omnidcc.store import Identifier, compact, scope_id
+from omnidcc.task_gates import TaskGates, require_feedback_scope, require_verified_production
 
 
 def rule_software(rule: dict) -> str:
@@ -73,7 +73,7 @@ class Feedback(BaseModel):
         default_factory=lambda: ["unclassified"],
         min_length=1,
         max_length=4,
-        description="Functional module IDs from fx_get_module_catalog; final learning inherits these tags.",
+        description="Functional module IDs from omnidcc_get_module_catalog; final learning inherits these tags.",
     )
     shot_id: Identifier
     effect_type: Identifier
@@ -415,11 +415,11 @@ class LearningStore(MemoryStore):
         module: str = "",
     ) -> dict:
         """The host authors semantic actions; the service validates and applies them."""
-        from fx_agent.dream import dream
+        from omnidcc.dream import dream
 
         return dream(self, mode, expected_snapshot, actions, cursor, limit, software, module)
 
     def undo_dream(self, run_id: str) -> dict:
-        from fx_agent.dream import undo
+        from omnidcc.dream import undo
 
         return undo(self, run_id)

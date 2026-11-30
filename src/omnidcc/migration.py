@@ -7,8 +7,8 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
-from fx_agent.baselines import validate_baselines
-from fx_agent.fs_utils import copy_verified, publish_directory
+from omnidcc.baselines import validate_baselines
+from omnidcc.fs_utils import copy_verified, publish_directory
 
 
 def migrate_data(source: Path, target: Path, *, database_only: bool = False) -> dict:
@@ -22,7 +22,7 @@ def migrate_data(source: Path, target: Path, *, database_only: bool = False) -> 
     if not database.is_file():
         raise FileNotFoundError(database)
     target.parent.mkdir(parents=True, exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix=".fx-data-", dir=target.parent)).resolve()
+    stage = Path(tempfile.mkdtemp(prefix=".omnidcc-data-", dir=target.parent)).resolve()
     count = 0
     try:
         with closing(sqlite3.connect(database, timeout=10)) as guard:
@@ -65,7 +65,7 @@ def migrate_data(source: Path, target: Path, *, database_only: bool = False) -> 
                 publish_directory(stage, target)
     finally:
         if stage.exists():
-            if stage.parent != target.parent or not stage.name.startswith(".fx-data-"):
+            if stage.parent != target.parent or not stage.name.startswith(".omnidcc-data-"):
                 raise ValueError("Unsafe migration cleanup path")
             shutil.rmtree(stage)
     return {

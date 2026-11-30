@@ -299,7 +299,7 @@ def render_frame(renderer, camera, frame, output_dir, width=640, height=480):
     if int(frame) != frame:
         raise ValueError("Single-frame render requires an integer frame")
     job_id = uuid.uuid4().hex
-    folder = os.path.join(output_dir, "fx_maya_" + job_id)
+    folder = os.path.join(output_dir, "omnidcc_maya_" + job_id)
     prefix = os.path.join(folder, "beauty").replace("\\", "/")
     settings = {"defaultRenderGlobals.currentRenderer": renderer,
                 "defaultRenderGlobals.imageFilePrefix": prefix,
@@ -320,7 +320,7 @@ def render_frame(renderer, camera, frame, output_dir, width=640, height=480):
             settings[node + ".renderable"] = node == camera_shapes[0]
         callback = require_attr("redshiftOptions", "postRenderMel")
         original_callback = cmds.getAttr(callback) or ""
-        code = "import fx_maya_bridge.lighting as fx; fx.complete_render('%s')" % job_id
+        code = "import omnidcc_maya_bridge.lighting as fx; fx.complete_render('%s')" % job_id
         # Wrap any pre-existing postRenderMel inside catch() so an error/early return
         # in the user's callback can never prevent complete_render() from firing.
         if original_callback.strip():
@@ -387,10 +387,10 @@ def execute_python(code):
     """Fresh namespace. Set result to a JSON value. Capture both streams on error."""
     stdout, stderr = Capture(), Capture()
     previous = sys.stdout, sys.stderr
-    namespace = {"cmds": cmds, "__name__": "__fx_maya__"}
+    namespace = {"cmds": cmds, "__name__": "__omnidcc_maya__"}
     try:
         sys.stdout, sys.stderr = stdout, stderr
-        eval(compile(code, "<fx-maya>", "exec"), namespace, namespace)
+        eval(compile(code, "<omnidcc-maya>", "exec"), namespace, namespace)
         result = namespace.get("result")
         json.dumps(result, allow_nan=False)
         response = {"success": True, "result": result}

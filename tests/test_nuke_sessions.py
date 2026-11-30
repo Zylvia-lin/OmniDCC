@@ -8,15 +8,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from fx_agent.nuke_server import SerializedConnection, build_server
-from fx_agent.nuke_sessions import list_sessions
+from omnidcc.nuke_server import SerializedConnection, build_server
+from omnidcc.nuke_sessions import list_sessions
 
 
 def test_nuke_mcp_startup_does_not_probe_registered_sessions(tmp_path, monkeypatch):
-    from fx_agent import nuke_server
+    from omnidcc import nuke_server
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    monkeypatch.setattr(sys, "argv", ["fx-nuke"])
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["omnidcc-nuke"])
     list_registered = Mock(return_value=[dict(port=8187, pid=42, session_id="new", script="A.nk")])
     select = Mock()
     server = Mock()
@@ -78,7 +78,7 @@ def test_switch_rejects_changed_script_and_old_nuke(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_mcp_starts_disconnected_and_lists_without_task_gate(tmp_path, monkeypatch):
-    monkeypatch.setenv("FX_AGENT_LOCAL_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_LOCAL_ROOT", str(tmp_path))
     conn = SerializedConnection()
     server = build_server(conn)
     names = {tool.name for tool in await server.list_tools()}
@@ -98,7 +98,7 @@ async def test_mcp_starts_disconnected_and_lists_without_task_gate(tmp_path, mon
 async def test_status_recovers_single_session_after_connection_refused(monkeypatch):
     import nukemcp.connection
 
-    import fx_agent.nuke_server as module
+    import omnidcc.nuke_server as module
 
     conn = SerializedConnection()
     target = dict(port=8187, pid=42, session_id="new", script="A.nk")
@@ -125,7 +125,7 @@ async def test_status_recovers_single_session_after_connection_refused(monkeypat
 async def test_status_does_not_guess_target_or_recover_after_timeout(
     monkeypatch, session_count, failed
 ):
-    import fx_agent.nuke_server as module
+    import omnidcc.nuke_server as module
 
     conn = SerializedConnection()
     conn.failed = failed
@@ -171,17 +171,17 @@ def test_reselect_timeout_invalidates_untagged_current_connection():
 def test_unreachable_single_advertisement_does_not_prevent_mcp_start(monkeypatch):
     from nukemcp.connection import NukeConnectionError
 
-    import fx_agent.nuke_server as module
+    import omnidcc.nuke_server as module
 
     conn, server = Mock(), Mock()
     conn.select.side_effect = NukeConnectionError("refused")
     monkeypatch.setattr(module, "SerializedConnection", lambda port: conn)
     monkeypatch.setattr(module, "build_server", lambda connection: server)
-    monkeypatch.setattr("fx_agent.shared_knowledge.prepare_local_data", lambda: None)
+    monkeypatch.setattr("omnidcc.shared_knowledge.prepare_local_data", lambda: None)
     monkeypatch.setattr(module, "list_sessions", lambda root: [
         dict(port=8187, pid=42, session_id="expired", script="A.nk")
     ])
-    monkeypatch.setattr("sys.argv", ["fx-nuke"])
+    monkeypatch.setattr("sys.argv", ["omnidcc-nuke"])
     module.main()
     server.run.assert_called_once_with(transport="stdio")
     conn.disconnect.assert_called_once()
@@ -189,7 +189,7 @@ def test_unreachable_single_advertisement_does_not_prevent_mcp_start(monkeypatch
 
 @pytest.mark.asyncio
 async def test_selection_waits_for_entire_mcp_call(tmp_path, monkeypatch):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     conn = SerializedConnection()
     server = build_server(conn)
     active = False

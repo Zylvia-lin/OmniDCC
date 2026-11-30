@@ -1,4 +1,4 @@
-"""Regression tests for all 5 phases of the FX Agent optimization plan."""
+"""Regression tests for all 5 phases of the OmniDCC optimization plan."""
 
 import json
 from pathlib import Path
@@ -6,17 +6,17 @@ from pathlib import Path
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from fx_agent.baselines import sync_baselines, validate_baselines
-from fx_agent.data_api import fx_prepare_task_brief
-from fx_agent.embeddings import set_embedder
-from fx_agent.memory import MemoryStore
-from fx_agent.store import Store
-from fx_agent.task_gates import QUICK_TWEAK_MAX_EDITS, TaskGates, TaskSpec, install_task_gates
-from fx_agent.tool_profiles import (
+from omnidcc.baselines import sync_baselines, validate_baselines
+from omnidcc.data_api import omnidcc_prepare_task_brief
+from omnidcc.embeddings import set_embedder
+from omnidcc.memory import MemoryStore
+from omnidcc.store import Store
+from omnidcc.task_gates import QUICK_TWEAK_MAX_EDITS, TaskGates, TaskSpec, install_task_gates
+from omnidcc.tool_profiles import (
     HOUDINI_TOOL_GROUPS,
-    PRODUCTION_HIDDEN_FX_TOOLS,
+    PRODUCTION_HIDDEN_OMNIDCC_TOOLS,
     PROTECTED_TOOLS,
-    TEXT_ONLY_HIDDEN_FX_TOOLS,
+    TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS,
     apply_tool_profile,
 )
 
@@ -40,20 +40,20 @@ def _spec(tmp_path: Path, **overrides) -> TaskSpec:
     return TaskSpec(**data)
 
 
-# --- Phase 1: fx_prepare_task_brief ---
+# --- Phase 1: omnidcc_prepare_task_brief ---
 
 
 @pytest.mark.asyncio
 async def test_phase1_prepare_task_brief_satisfies_houdini_gate_in_one_call(tmp_path, monkeypatch):
     data = tmp_path / "data"
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(data))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(data))
     mcp = FastMCP("brief-houdini")
 
     @mcp.tool()
     def get_workflow_guide(topic: str) -> str:
         return f"guide content for {topic}"
 
-    mcp.tool()(fx_prepare_task_brief)
+    mcp.tool()(omnidcc_prepare_task_brief)
 
     async def live_target(_ctx):
         return "127.0.0.1:18186", str(tmp_path / "shot.hip"), {"fps": 24.0}
@@ -63,7 +63,7 @@ async def test_phase1_prepare_task_brief_satisfies_houdini_gate_in_one_call(tmp_
     task = gates.begin(_spec(tmp_path))
     tid = task["task_id"]
 
-    res = await mcp.call_tool("fx_prepare_task_brief", {"task_id": tid})
+    res = await mcp.call_tool("omnidcc_prepare_task_brief", {"task_id": tid})
     brief = json.loads(res[0].text)
     assert brief["task_id"] == tid
     assert brief["task_state"]["missing"] == []
@@ -89,13 +89,13 @@ async def test_phase1_prepare_task_brief_satisfies_houdini_gate_in_one_call(tmp_
 @pytest.mark.asyncio
 async def test_phase2_quick_tweak_allows_local_edits_and_enforces_hard_rails(tmp_path, monkeypatch, record_preview):
     data = tmp_path / "data"
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(data))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(data))
     scene = tmp_path / "shot.hip"
     scene.write_text("hip", encoding="utf-8")
     live_scene = [str(scene)]
 
     mcp = FastMCP("quick-tweak-test")
-    mcp.tool()(fx_prepare_task_brief)
+    mcp.tool()(omnidcc_prepare_task_brief)
     edits = []
 
     @mcp.tool()
@@ -112,7 +112,7 @@ async def test_phase2_quick_tweak_allows_local_edits_and_enforces_hard_rails(tmp
         return {"saved": file_path or str(scene)}
 
     @mcp.tool()
-    def fx_finalize_learning(
+    def omnidcc_finalize_learning(
         feedback_id: str, project_id: str, method: str, reason: str, applies_when: str
     ) -> dict:
         return {"ok": True}
@@ -128,35 +128,35 @@ async def test_phase2_quick_tweak_allows_local_edits_and_enforces_hard_rails(tmp
 
     # Before reading rules, even quick_tweak must block scene writes.
     with pytest.raises(Exception, match="missing|rules"):
-        await mcp.call_tool("set_parameter", {"node": "/obj/light1", "value": 2.0, "fx_task_id": tid})
+        await mcp.call_tool("set_parameter", {"node": "/obj/light1", "value": 2.0, "omnidcc_task_id": tid})
 
-    # One brief call unlocks quick_tweak directly without fx_set_task_plan.
-    res = await mcp.call_tool("fx_prepare_task_brief", {"task_id": tid})
+    # One brief call unlocks quick_tweak directly without omnidcc_set_task_plan.
+    res = await mcp.call_tool("omnidcc_prepare_task_brief", {"task_id": tid})
     assert json.loads(res[0].text)["task_state"]["missing"] == []
 
     # Heavy build tools remain strictly blocked in quick_tweak.
     with pytest.raises(Exception, match="quick_tweak"):
-        await mcp.call_tool("setup_pyro_sim", {"source": "/obj/geo1", "fx_task_id": tid})
+        await mcp.call_tool("setup_pyro_sim", {"source": "/obj/geo1", "omnidcc_task_id": tid})
 
     # Wrong live scene path is still strictly rejected.
     live_scene[0] = str(tmp_path / "other.hip")
     with pytest.raises(Exception, match="Task target differs"):
-        await mcp.call_tool("set_parameter", {"node": "/obj/light1", "value": 2.0, "fx_task_id": tid})
+        await mcp.call_tool("set_parameter", {"node": "/obj/light1", "value": 2.0, "omnidcc_task_id": tid})
     live_scene[0] = str(scene)
 
     # Local parameter tweaks work up to QUICK_TWEAK_MAX_EDITS.
     for idx in range(QUICK_TWEAK_MAX_EDITS):
         await mcp.call_tool(
-            "set_parameter", {"node": "/obj/light1", "value": float(idx), "fx_task_id": tid}
+            "set_parameter", {"node": "/obj/light1", "value": float(idx), "omnidcc_task_id": tid}
         )
     assert len(edits) == QUICK_TWEAK_MAX_EDITS
 
     # Exceeding QUICK_TWEAK_MAX_EDITS forces upgrade to production.
     with pytest.raises(Exception, match="edit limit"):
-        await mcp.call_tool("set_parameter", {"node": "/obj/light1", "value": 99.0, "fx_task_id": tid})
+        await mcp.call_tool("set_parameter", {"node": "/obj/light1", "value": 99.0, "omnidcc_task_id": tid})
 
     # Saving and finishing quick_tweak succeeds without archive, but cannot finalize learning.
-    await mcp.call_tool("save_scene", {"file_path": str(scene), "fx_task_id": tid})
+    await mcp.call_tool("save_scene", {"file_path": str(scene), "omnidcc_task_id": tid})
     with pytest.raises(ValueError, match="structural verification"):
         gates.finish(tid, task["revision"], "", "ok")
     gates.observe(tid, "verify_network", {}, {"healthy": True})
@@ -168,14 +168,14 @@ async def test_phase2_quick_tweak_allows_local_edits_and_enforces_hard_rails(tmp
 
     with pytest.raises(Exception, match="production"):
         await mcp.call_tool(
-            "fx_finalize_learning",
+            "omnidcc_finalize_learning",
             {
                 "feedback_id": "fb1",
                 "project_id": "proj",
                 "method": "m",
                 "reason": "r",
                 "applies_when": "a",
-                "fx_task_id": tid,
+                "omnidcc_task_id": tid,
             },
         )
 
@@ -187,11 +187,11 @@ async def test_phase2_quick_tweak_allows_local_edits_and_enforces_hard_rails(tmp
     assert "rules" not in upgraded["missing"]
 
 
-# --- Phase 3: fx-visual-critique skill & baselines ---
+# --- Phase 3: omnidcc-visual-critique skill & baselines ---
 
 
 def test_phase3_visual_critique_skill_and_baselines_synced(tmp_path):
-    critique_dir = ROOT / "skills/fx-visual-critique"
+    critique_dir = ROOT / "skills/omnidcc-visual-critique"
     assert (critique_dir / "SKILL.md").is_file()
     for ref in (
         "nuke_comp_critique.md",
@@ -201,18 +201,18 @@ def test_phase3_visual_critique_skill_and_baselines_synced(tmp_path):
         assert (critique_dir / "references" / ref).is_file()
 
     # Workflow skills reference visual critique, brief aggregation, and quick_tweak.
-    for wf in ("fx-workflow", "nuke-workflow", "maya-workflow"):
+    for wf in ("houdini-workflow", "nuke-workflow", "maya-workflow"):
         text = (ROOT / "skills" / wf / "SKILL.md").read_text(encoding="utf-8")
-        assert "fx-visual-critique" in text
-        assert "fx_prepare_task_brief" in text
+        assert "omnidcc-visual-critique" in text
+        assert "omnidcc_prepare_task_brief" in text
         assert "quick_tweak" in text
 
     data = tmp_path / "data"
     result = sync_baselines(data)
-    project_snap = next(s for s in result["snapshots"] if s["source"] == "fx-agent")
+    project_snap = next(s for s in result["snapshots"] if s["source"] == "omnidcc")
     folder = data / project_snap["relative_path"]
-    assert (folder / "skills/fx-visual-critique/SKILL.md").is_file()
-    assert (folder / "skills/fx-visual-critique/references/nuke_comp_critique.md").is_file()
+    assert (folder / "skills/omnidcc-visual-critique/SKILL.md").is_file()
+    assert (folder / "skills/omnidcc-visual-critique/references/nuke_comp_critique.md").is_file()
     assert validate_baselines(data)["valid"] is True
 
 
@@ -223,10 +223,10 @@ def test_phase4_tool_profile_filtering():
     mcp = FastMCP("profile-test")
     sample_tools = (
         list(PROTECTED_TOOLS)
-        + list(PRODUCTION_HIDDEN_FX_TOOLS)
+        + list(PRODUCTION_HIDDEN_OMNIDCC_TOOLS)
         + list(HOUDINI_TOOL_GROUPS["chop"])
         + list(HOUDINI_TOOL_GROUPS["hda"])[:3]
-        + ["set_parameter", "fx_search_memory"]
+        + ["set_parameter", "omnidcc_search_memory"]
     )
     for name in dict.fromkeys(sample_tools):
         mcp.tool(name=name)(lambda: {"ok": True})
@@ -235,12 +235,12 @@ def test_phase4_tool_profile_filtering():
     full = apply_tool_profile(mcp, software="houdini", profile="full")
     assert full["removed"] == []
 
-    # Default text_only hides low-frequency maintenance tools while retaining fx_dream_memory.
+    # Default text_only hides low-frequency maintenance tools while retaining omnidcc_dream_memory.
     apply_tool_profile(mcp, software="houdini", profile="text_only")
     rem_text = set(mcp._tool_manager._tools)
     assert rem_text >= PROTECTED_TOOLS
-    assert "fx_dream_memory" in rem_text
-    assert not (TEXT_ONLY_HIDDEN_FX_TOOLS & rem_text)
+    assert "omnidcc_dream_memory" in rem_text
+    assert not (TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS & rem_text)
 
     # Production profile + hidden Houdini groups prunes maintenance & selected sub-domains.
     prod = apply_tool_profile(
@@ -248,19 +248,19 @@ def test_phase4_tool_profile_filtering():
     )
     remaining = set(mcp._tool_manager._tools)
     assert remaining >= PROTECTED_TOOLS
-    assert "set_parameter" in remaining and "fx_search_memory" in remaining
-    assert not (PRODUCTION_HIDDEN_FX_TOOLS & remaining)
+    assert "set_parameter" in remaining and "omnidcc_search_memory" in remaining
+    assert not (PRODUCTION_HIDDEN_OMNIDCC_TOOLS & remaining)
     assert not (HOUDINI_TOOL_GROUPS["chop"] & remaining)
     assert len(prod["removed"]) >= 8
 
     # Switching back to full restores stashed tools cleanly.
     restored = apply_tool_profile(mcp, software="houdini", profile="full")
     assert restored["removed"] == []
-    assert set(mcp._tool_manager._tools) >= PRODUCTION_HIDDEN_FX_TOOLS
+    assert set(mcp._tool_manager._tools) >= PRODUCTION_HIDDEN_OMNIDCC_TOOLS
 
-    with pytest.raises(ValueError, match="Unsupported FX_AGENT_TOOL_PROFILE"):
+    with pytest.raises(ValueError, match="Unsupported OMNIDCC_TOOL_PROFILE"):
         apply_tool_profile(mcp, software="houdini", profile="unknown_profile")
-    with pytest.raises(ValueError, match="Unknown FX_AGENT_HOUDINI_HIDE_GROUPS"):
+    with pytest.raises(ValueError, match="Unknown OMNIDCC_HOUDINI_HIDE_GROUPS"):
         apply_tool_profile(mcp, software="houdini", profile="full", hide_groups="bogus")
 
 

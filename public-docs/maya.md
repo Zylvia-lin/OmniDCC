@@ -1,6 +1,6 @@
 # Maya 接入
 
-外部 Python 3.12 运行 `fx-maya` stdio MCP；`integrations/maya/shared` 统一维护 Python 2 / 3 兼容的 Maya 端运行时代码，包含 `scripts`、`plug-ins` 与 `fx_maya_bridge`。
+外部 Python 3.12 运行 `omnidcc-maya` stdio MCP；`integrations/maya/shared` 统一维护 Python 2 / 3 兼容的 Maya 端运行时代码，包含 `scripts`、`plug-ins` 与 `omnidcc_maya_bridge`。
 
 ## 安装为共享 .mod
 
@@ -11,17 +11,17 @@
 
 安装一次共享 `.mod`，按 `MAYAVERSION`/`PLATFORM` 分段指向统一的 `integrations/maya/shared`（覆盖 Maya 2017–2027）。通过 `scripts: scripts` 和 `PYTHONPATH` 注册自带 `userSetup.py`，GUI 启动后延迟加载 FX 插件并建立菜单。无需逐版本/语言修改 `pluginPrefs.mel`，不覆盖用户或其他插件的启动脚本。Maya 原生 `executeUserSetup` 会遍历搜索路径执行各自的 `userSetup.py`。
 
-默认先预览，`--apply` 注册 `fx-maya` MCP 和共享 `fx_maya.mod`，备份原文件并保留其他 DCC 配置。模块指向本工程 `integrations/maya/shared` 的绝对路径，搬迁工程后重新安装。不安装或替换 RS/MtoA。
+默认先预览，`--apply` 注册 `omnidcc-maya` MCP 和共享 `omnidcc_maya.mod`，备份原文件并保留其他 DCC 配置。模块指向本工程 `integrations/maya/shared` 的绝对路径，搬迁工程后重新安装。不安装或替换 RS/MtoA。
 
-正常启动 Maya 即由模块启动脚本加载 fx_maya_plugin.py，加载插件启动服务及菜单，卸载插件关闭服务。启动失败会在 Script Editor 输出 traceback 和警告，不静默隐藏错误。fxMayaBridgeStatus 返回当前身份。安装器同时链接 maya-workflow 技能。
+正常启动 Maya 即由模块启动脚本加载 omnidcc_maya_plugin.py，加载插件启动服务及菜单，卸载插件关闭服务。启动失败会在 Script Editor 输出 traceback 和警告，不静默隐藏错误。omnidccMayaBridgeStatus 返回当前身份。安装器同时链接 maya-workflow 技能。
 
-GUI Maya 顶部新增 **FX Maya MCP** 菜单，打开菜单时读取实际运行状态、端口和 PID，并提供启动桥接、停止桥接、查看完整会话信息。按钮随实际状态启用/禁用；卸载插件移除菜单，batch Maya 不创建菜单。启停只控制当前 Maya 的 MCP 桥接。重启桥接可能改用其他空闲端口，客户端应重新发现并显式选择，其他 Maya 会话的桥接保持独立。
+GUI Maya 顶部新增 **OmniDCC Maya MCP** 菜单，打开菜单时读取实际运行状态、端口和 PID，并提供启动桥接、停止桥接、查看完整会话信息。按钮随实际状态启用/禁用；卸载插件移除菜单，batch Maya 不创建菜单。启停只控制当前 Maya 的 MCP 桥接。重启桥接可能改用其他空闲端口，客户端应重新发现并显式选择，其他 Maya 会话的桥接保持独立。
 
-更新源码后，已有窗口各在 MEL 中执行一次 `unloadPlugin "fx_maya_plugin.py"; loadPlugin "fx_maya_plugin.py";`，刷新当前插件对象及菜单生命周期。随后日常启停直接使用菜单。
+更新源码后，已有窗口各在 MEL 中执行一次 `unloadPlugin "omnidcc_maya_plugin.py"; loadPlugin "omnidcc_maya_plugin.py";`，刷新当前插件对象及菜单生命周期。随后日常启停直接使用菜单。
 
-`--data-root` 必须与现有 FX 服务共用同一本机绝对目录，默认使用 `~/.fx-agent/cache/`。每个 Maya 桥接在本机 `maya_sessions/` 下保存会话认证信息，宿主用它认证后再核对真实 Maya 会话与场景。更新后重启 Maya 桥接和 MCP 宿主。将 `FX_MAYA_ENABLE_PYTHON=1` 同时设到 Maya 与宿主进程环境，才会启用受门禁的 Python 工具。
+`--data-root` 必须与现有 FX 服务共用同一本机绝对目录，默认使用 `~/.omnidcc/cache/`。每个 Maya 桥接在本机 `maya_sessions/` 下保存会话认证信息，宿主用它认证后再核对真实 Maya 会话与场景。更新后重启 Maya 桥接和 MCP 宿主。将 `OMNIDCC_MAYA_ENABLE_PYTHON=1` 同时设到 Maya 与宿主进程环境，才会启用受门禁的 Python 工具。
 
-默认桥接绑定 loopback 的空闲 `18770..18789`；显式设置 `FX_MAYA_PORT` 或安装器 `--bridge-port` 时冲突直接失败。外部 MCP `--ports` 可配置发现端口。未启动 HTTP 服务。Houdini 18186 与 Nuke 8187 保持原样。
+默认桥接绑定 loopback 的空闲 `18770..18789`；显式设置 `OMNIDCC_MAYA_PORT` 或安装器 `--bridge-port` 时冲突直接失败。外部 MCP `--ports` 可配置发现端口。未启动 HTTP 服务。Houdini 18186 与 Nuke 8187 保持原样。
 
 ## 会话与安全执行
 
@@ -49,7 +49,7 @@ Arnold 使用 `arnoldRender(batch=True,seq=...)`；RS 在 batch Maya 使用 batc
 
 渲染设置预检可写，临时修改后逐项尝试恢复；恢复失败保留原始错误并报告。许可证、GPU、AOV、色彩管理和实际图像仍须检查，文件稳定不等于美术质量认可。
 
-共享纯文本 SQLite、规范、反馈、纠错、进度、任务、Dream 与模块 MD 手册（不向 `data/` 归档 `.ma`/`.mb` 或渲染图）。经验按 `software=maya` 和功能模块筛选，现有 Houdini/Nuke 记录相互隔离。静态 Maya 工程模板解析明确不支持；现成工程资产由外部 FX Template 模板库管理。
+共享 SQLite 知识库、规范、反馈、纠错、进度、任务、Dream 与模块 MD 手册（不向 `data/` 归档 `.ma`/`.mb` 或渲染图）。经验按 `software=maya` 和功能模块筛选，现有 Houdini/Nuke 记录相互隔离。静态 Maya 工程模板解析明确不支持。
 
 ## 验证
 

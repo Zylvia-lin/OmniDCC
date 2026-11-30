@@ -28,9 +28,9 @@ sys.stdout.flush()
 import maya.standalone
 
 maya.standalone.initialize(name="python")
-import fx_maya_bridge
-from fx_maya_bridge import lighting
+import omnidcc_maya_bridge
 from maya import cmds, utils
+from omnidcc_maya_bridge import lighting
 
 report = {"python": sys.version, "maya": cmds.about(version=True), "checks": []}
 
@@ -68,7 +68,7 @@ try:
     scene = os.path.join(report_dir, u"maya_\u706f\u5149.ma").replace("\\", "/")
     cmds.file(rename=scene)
     cmds.file(save=True, type="mayaAscii")
-    check("bridge_start", lambda: fx_maya_bridge.start(port=port, data_root=report_dir))
+    check("bridge_start", lambda: omnidcc_maya_bridge.start(port=port, data_root=report_dir))
     check("python_unicode_stdout_stderr", lambda: lighting.execute_python(
         u"import sys\nprint(u'\u706f\u5149')\nsys.stderr.write(u'\u8bca\u65ad')\nresult = {'path': cmds.file(q=True, sn=True)}"))
     hdri = os.path.join(report_dir, u"\u73af\u5883.hdr")
@@ -105,7 +105,7 @@ try:
                 cmds.setAttr("defaultArnoldRenderOptions.AASamples", 2)
         check(renderer + "_render", render_and_wait, renderer)
     cmds.file(save=True, type="mayaAscii")
-    report["identity"] = fx_maya_bridge.identity(port)
+    report["identity"] = omnidcc_maya_bridge.identity(port)
     write_json("ready.json", report["identity"])
     until = time.time() + (int(sys.argv[3]) if len(sys.argv) > 3 else 0)
     while time.time() < until and not os.path.exists(os.path.join(report_dir, "stop")):
@@ -113,5 +113,5 @@ try:
         time.sleep(0.02)
 finally:
     write_json("report.json", report)
-    fx_maya_bridge.stop()
+    omnidcc_maya_bridge.stop()
     maya.standalone.uninitialize()

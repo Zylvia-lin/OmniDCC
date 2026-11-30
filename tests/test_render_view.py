@@ -42,7 +42,7 @@ def api(monkeypatch, tmp_path):
         frame=lambda: 155, setFrame=lambda value: None, expandString=lambda value: value,
         OperationFailed=RuntimeError)
     monkeypatch.setitem(__import__('sys').modules, 'hou', host)
-    path = Path(__file__).resolve().parents[1] / 'integrations/houdini/fx_agent_render_view.py'
+    path = Path(__file__).resolve().parents[1] / 'integrations/houdini/omnidcc_render_view.py'
     spec = importlib.util.spec_from_file_location('render_view_live_adapter', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -89,8 +89,8 @@ def test_frame_change_and_existing_file_require_explicit_action(api, tmp_path):
 
 @pytest.mark.asyncio
 async def test_render_view_tools_are_registered():
-    from fx_agent.server import get_server
+    from omnidcc.server import get_server
     tools = {tool.name: tool for tool in await get_server().list_tools()}
     for name in ['start', 'status', 'save', 'stop']:
-        assert 'fx_render_view_' + name in tools
-        assert tools['fx_render_view_' + name].inputSchema['additionalProperties'] is False
+        assert 'omnidcc_render_view_' + name in tools
+        assert tools['omnidcc_render_view_' + name].inputSchema['additionalProperties'] is False

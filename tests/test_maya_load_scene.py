@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
-from fx_agent.maya import server
+from omnidcc.maya import server
 
 
 @pytest.mark.asyncio

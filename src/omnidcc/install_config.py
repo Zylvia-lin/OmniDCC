@@ -11,15 +11,15 @@ DEFAULT_NUKE_PORT = 8187
 RESERVED_DCC_PORTS = frozenset({8100, 8186, 18186, 54321})
 
 DATA_ENVIRONMENT = (
-    "FX_AGENT_LOCAL_ROOT",
-    "FX_AGENT_TOOL_PROFILE",
-    "FX_AGENT_HOUDINI_HIDE_GROUPS",
-    "FX_AGENT_EMBEDDING_URL",
-    "FX_AGENT_EMBEDDING_MODEL",
-    "FX_AGENT_EMBEDDING_API_KEY",
-    "FX_MAYA_ENABLE_PYTHON",
+    "OMNIDCC_LOCAL_ROOT",
+    "OMNIDCC_TOOL_PROFILE",
+    "OMNIDCC_HOUDINI_HIDE_GROUPS",
+    "OMNIDCC_EMBEDDING_URL",
+    "OMNIDCC_EMBEDDING_MODEL",
+    "OMNIDCC_EMBEDDING_API_KEY",
+    "OMNIDCC_MAYA_ENABLE_PYTHON",
 )
-HOUDINI_ENVIRONMENT = ("FX_AGENT_HOUDINI_TOKEN",)
+HOUDINI_ENVIRONMENT = ("OMNIDCC_HOUDINI_TOKEN",)
 
 
 def install_junction(link: Path, target: Path) -> None:
@@ -27,7 +27,7 @@ def install_junction(link: Path, target: Path) -> None:
     import _winapi
 
     link.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".fx-junction-", dir=link.parent) as work:
+    with tempfile.TemporaryDirectory(prefix=".omnidcc-junction-", dir=link.parent) as work:
         staged = Path(work) / "link"
         try:
             _winapi.CreateJunction(str(target), str(staged))
@@ -41,13 +41,13 @@ def forward_data_environment(original: str, previous: dict | None = None) -> str
     """Whitelist variable names for stdio hosts; never copy secret values."""
     expected = tomllib.loads(original)
     result = original
-    for name in ("fx-agent", "fx-maya", "fx-nuke"):
+    for name in ("omnidcc-houdini", "omnidcc-maya", "omnidcc-nuke"):
         server = expected.get("mcp_servers", {}).get(name)
         if server is None:
             continue
         names = list((previous or {}).get(name, {}).get("env_vars", []))
         names.extend(value for value in server.get("env_vars", []) if value not in names)
-        environment = DATA_ENVIRONMENT + (HOUDINI_ENVIRONMENT if name == "fx-agent" else ())
+        environment = DATA_ENVIRONMENT + (HOUDINI_ENVIRONMENT if name == "omnidcc-houdini" else ())
         names.extend(value for value in environment if value not in names)
         alternatives = "|".join(re.escape(value) for value in (name, '"' + name + '"', "'" + name + "'"))
         match = re.search(rf"(?m)^\[mcp_servers\.(?:{alternatives})\][^\r\n]*\r?\n", result)
@@ -114,13 +114,13 @@ def mcp_servers_json(
     """Build standard MCP JSON config (`mcpServers`) for multi-host stdio clients."""
     python = str(root / ".venv/Scripts/python.exe")
     servers: dict[str, dict] = {
-        "fx-agent": {
+        "omnidcc-houdini": {
             "command": python,
-            "args": ["-m", "fx_agent"],
+            "args": ["-m", "omnidcc"],
             "env": {
                 "HOUDINI_HOST": "127.0.0.1",
                 "HOUDINI_PORT": str(houdini_port),
-                "FX_AGENT_DATA_ROOT": str(data),
+                "OMNIDCC_DATA_ROOT": str(data),
                 "FXHOUDINIMCP_AUTO_LAYOUT": "0",
                 "NO_PROXY": "localhost,127.0.0.1,::1",
                 "PYTHONUTF8": "1",
@@ -128,20 +128,20 @@ def mcp_servers_json(
         }
     }
     if nuke_port is not None:
-        servers["fx-nuke"] = {
+        servers["omnidcc-nuke"] = {
             "command": python,
-            "args": ["-m", "fx_agent.nuke_server", "--port", str(nuke_port)],
+            "args": ["-m", "omnidcc.nuke_server", "--port", str(nuke_port)],
             "env": {
-                "FX_AGENT_DATA_ROOT": str(data),
+                "OMNIDCC_DATA_ROOT": str(data),
                 "PYTHONUTF8": "1",
             },
         }
     if maya_ports:
-        servers["fx-maya"] = {
+        servers["omnidcc-maya"] = {
             "command": python,
-            "args": ["-m", "fx_agent.maya.server", "--ports", *map(str, maya_ports)],
+            "args": ["-m", "omnidcc.maya.server", "--ports", *map(str, maya_ports)],
             "env": {
-                "FX_AGENT_DATA_ROOT": str(data),
+                "OMNIDCC_DATA_ROOT": str(data),
                 "PYTHONUTF8": "1",
             },
         }

@@ -1,5 +1,5 @@
 ---
-name: fx-visual-critique
+name: omnidcc-visual-critique
 description: 面向 Houdini 特效、Nuke 合成与 Maya 灯光渲染的结构化视觉审片与审美评估协议。用于查看 Render View、Viewer 截图或单帧/多帧渲染输出时，排查穿帮显假并输出可执行到具体节点与参数的修改单。
 ---
 
@@ -22,7 +22,7 @@ description: 面向 Houdini 特效、Nuke 合成与 Maya 灯光渲染的结构�
 
 ## 标准审片输出格式
 
-每次查看预览图或序列后，严格按以下 4 段输出（同时作为 `fx_finish_task` 的 `verification_note` 依据）：
+每次查看预览图或序列后，严格按以下 4 段输出（同时作为 `omnidcc_finish_task` 的 `verification_note` 依据）：
 
 1. **总监第一印象（2 句话）**
    - 一句话说明当前画面的视觉重心与整体氛围；一句话直指当前最影响真实感或美观度的核心短板。

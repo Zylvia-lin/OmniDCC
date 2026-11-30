@@ -11,7 +11,7 @@ pytest.importorskip("nukemcp", reason="Install --group nuke for optional adapter
 
 from nukemcp.mock import MockNukeServer  # noqa: E402
 
-from fx_agent.nuke_server import SerializedConnection, build_server  # noqa: E402
+from omnidcc.nuke_server import SerializedConnection, build_server  # noqa: E402
 
 
 @pytest.fixture
@@ -32,10 +32,10 @@ def connection():
 
 @pytest.mark.asyncio
 async def test_curated_tools_work_without_second_memory_system(connection, tmp_path, monkeypatch):
-    from fx_agent.task_gates import TaskGates, TaskSpec
+    from omnidcc.task_gates import TaskGates, TaskSpec
 
-    monkeypatch.setenv("FX_AGENT_DATA_MODE", "local")
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_MODE", "local")
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     conn, handshake = connection
     server = build_server(conn, handshake)
     gates = TaskGates(tmp_path)
@@ -55,15 +55,15 @@ async def test_curated_tools_work_without_second_memory_system(connection, tmp_p
     task_id = task["task_id"]
     gates.observe(
         task_id,
-        "fx_get_production_rules",
+        "omnidcc_get_production_rules",
         {"project_id": "p"},
         {"user_rules": [], "omitted_rules": 0, "next_offset": 0},
     )
     gates.observe(
-        task_id, "fx_get_module_knowledge", {"software": "nuke", "module": "compositing"}, {}
+        task_id, "omnidcc_get_module_knowledge", {"software": "nuke", "module": "compositing"}, {}
     )
     gates.observe(
-        task_id, "fx_search_memory", {"software": "nuke", "query": "合成"}, {"items": []}
+        task_id, "omnidcc_search_memory", {"software": "nuke", "query": "合成"}, {"items": []}
     )
     gates.plan(task_id, 1, "调色", "当前素材", "调低亮度", [], "没有匹配案例")
     names = {tool.name for tool in await server.list_tools()}
@@ -80,7 +80,7 @@ async def test_curated_tools_work_without_second_memory_system(connection, tmp_p
         & names
     )
     await server.call_tool(
-        "create_node", {"node_class": "Grade", "name": "grade_test", "fx_task_id": task_id}
+        "create_node", {"node_class": "Grade", "name": "grade_test", "omnidcc_task_id": task_id}
     )
     await server.call_tool(
         "batch_set_knob",
@@ -88,7 +88,7 @@ async def test_curated_tools_work_without_second_memory_system(connection, tmp_p
             "node_names": ["grade_test"],
             "knob_name": "multiply",
             "value": 0.5,
-            "fx_task_id": task_id,
+            "omnidcc_task_id": task_id,
         },
     )
     result = await server.call_tool("get_node_info", {"node_name": "grade_test"})

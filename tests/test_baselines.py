@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from fx_agent.baselines import baseline_lock, baseline_status, sync_baselines, validate_baselines
-from fx_agent.migration import migrate_data
-from fx_agent.store import Store
+from omnidcc.baselines import baseline_lock, baseline_status, sync_baselines, validate_baselines
+from omnidcc.migration import migrate_data
+from omnidcc.store import Store
 
 
 def test_rules_are_copied_to_data_with_version_hashes_and_licenses(tmp_path):
@@ -25,7 +25,7 @@ def test_rules_are_copied_to_data_with_version_hashes_and_licenses(tmp_path):
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["version"] == "2.25.0"
     assert all(len(f["sha256"]) == 64 for f in manifest["files"])
-    local = next(s for s in snapshots if s["source"] == "fx-agent")
+    local = next(s for s in snapshots if s["source"] == "omnidcc")
     assert (root / local["relative_path"] / "skills/nuke-workflow/SKILL.md").is_file()
     assert "学习补充" in (root / "modules/global/houdini/README.md").read_text(encoding="utf-8")
     assert validate_baselines(root)["valid"]
@@ -94,13 +94,13 @@ def test_runtime_lock_is_not_carried_to_another_device(tmp_path):
 
 @pytest.mark.asyncio
 async def test_baseline_sync_tool_is_available_in_full_profile(tmp_path, monkeypatch):
-    from fx_agent.server import get_server
+    from omnidcc.server import get_server
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path / "data"))
-    monkeypatch.setenv("FX_AGENT_TOOL_PROFILE", "full")
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path / "data"))
+    monkeypatch.setenv("OMNIDCC_TOOL_PROFILE", "full")
     get_server.cache_clear()
     try:
-        result = await get_server().call_tool("fx_sync_module_baselines", {})
+        result = await get_server().call_tool("omnidcc_sync_module_baselines", {})
         assert json.loads(result[0].text)["snapshots"]
     finally:
         get_server.cache_clear()
@@ -109,7 +109,7 @@ async def test_baseline_sync_tool_is_available_in_full_profile(tmp_path, monkeyp
 def test_sync_updates_adds_and_removes_documents_in_same_directory(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    import fx_agent.baselines as baselines
+    import omnidcc.baselines as baselines
 
     package = tmp_path / "package"
     markdown = package / "fxhoudinimcp/prompts/markdown"
@@ -154,7 +154,7 @@ def test_failed_replacement_keeps_previous_current(tmp_path, monkeypatch):
     import hashlib
     import shutil
 
-    import fx_agent.baselines as baselines
+    import omnidcc.baselines as baselines
 
     root = tmp_path / "data"
     sync_baselines(root)
@@ -189,7 +189,7 @@ def test_failed_replacement_keeps_previous_current(tmp_path, monkeypatch):
 
 
 def test_failed_rollback_preserves_recoverable_previous_copy(tmp_path, monkeypatch):
-    import fx_agent.baselines as baselines
+    import omnidcc.baselines as baselines
 
     root = tmp_path / "data"
     sync_baselines(root)
@@ -211,7 +211,7 @@ def test_failed_rollback_preserves_recoverable_previous_copy(tmp_path, monkeypat
 
 
 def test_resolved_destination_cannot_redirect_to_another_source(tmp_path, monkeypatch):
-    import fx_agent.baselines as baselines
+    import omnidcc.baselines as baselines
 
     root = tmp_path / "data"
     sync_baselines(root)
@@ -229,8 +229,8 @@ def test_current_source_wins_over_ambiguous_legacy_hashes(tmp_path):
     import hashlib
     import shutil
 
-    from fx_agent.baselines import current_baseline_sources
-    from fx_agent.store import compact
+    from omnidcc.baselines import current_baseline_sources
+    from omnidcc.store import compact
 
     root = tmp_path / "data"
     sync_baselines(root)

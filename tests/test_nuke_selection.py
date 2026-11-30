@@ -57,15 +57,15 @@ def test_selection_includes_nested_groups_with_duplicate_short_names(graph):
 
 @pytest.mark.asyncio
 async def test_mcp_selection_is_registered_read_only_without_task_gate(tmp_path, monkeypatch):
-    from fx_agent.nuke_server import build_server
+    from omnidcc.nuke_server import build_server
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     response = {"script": "shot.nk", "count": 0, "nodes": []}
     connection = SimpleNamespace(send_command=Mock(return_value=response))
     server = build_server(connection)
     tool = next(t for t in await server.list_tools() if t.name == "get_selected_nodes")
     assert tool.annotations.readOnlyHint is True
-    assert "fx_task_id" not in tool.inputSchema.get("required", [])
+    assert "omnidcc_task_id" not in tool.inputSchema.get("required", [])
     result = await server.call_tool("get_selected_nodes", {})
     assert "shot.nk" in str(result)
     connection.send_command.assert_called_once_with("get_selected_nodes")

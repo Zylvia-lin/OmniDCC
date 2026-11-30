@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from fx_agent.maya import launcher
+from omnidcc.maya import launcher
 
 
 def test_normal_launch_passes_no_flags_or_environment_overrides(tmp_path, monkeypatch):

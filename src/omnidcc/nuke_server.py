@@ -1,4 +1,4 @@
-"""Curated upstream action tools; FX Agent owns memory and cross-DCC feedback."""
+"""Curated upstream action tools; OmniDCC owns memory and cross-DCC feedback."""
 
 import argparse
 import asyncio
@@ -9,13 +9,13 @@ from types import SimpleNamespace
 
 from mcp.server.fastmcp import FastMCP
 
-from fx_agent.config import data_root, session_root
-from fx_agent.nuke_graph_tools import register as register_graph_tools
-from fx_agent.nuke_sessions import list_sessions
-from fx_agent.nuke_viewer_tools import register as register_viewer_tools
-from fx_agent.task_tools import install_task_gates
-from fx_agent.tool_profiles import apply_tool_profile
-from fx_agent.workflow import HOST_STARTUP_INSTRUCTIONS
+from omnidcc.config import data_root, session_root
+from omnidcc.nuke_graph_tools import register as register_graph_tools
+from omnidcc.nuke_sessions import list_sessions
+from omnidcc.nuke_viewer_tools import register as register_viewer_tools
+from omnidcc.task_tools import install_task_gates
+from omnidcc.tool_profiles import apply_tool_profile
+from omnidcc.workflow import HOST_STARTUP_INSTRUCTIONS
 
 
 class SerializedConnection:
@@ -68,7 +68,7 @@ class SerializedConnection:
                 if handshake.get("pid") != pid or handshake.get("session_id") != session_id:
                     raise ValueError("Nuke session identity changed; refresh list_nuke_sessions")
                 if not parse_version(handshake).at_least(11, 0):
-                    raise ValueError("FX Nuke adapter requires Nuke 11.0 or newer")
+                    raise ValueError("OmniDCC Nuke adapter requires Nuke 11.0 or newer")
                 info = (
                     self.send_command("get_script_info")
                     if candidate is self._connection
@@ -112,11 +112,11 @@ def build_server(connection: SerializedConnection, handshake: dict | None = None
     version = parse_version(handshake or {"nuke_version": "11.0v1"})
     if not version.at_least(11, 0):
         raise ValueError(
-            "FX Nuke adapter requires Nuke 11.0 or newer"
+            "OmniDCC Nuke adapter requires Nuke 11.0 or newer"
         )
     mcp = FastMCP(
-        "FXNuke",
-        instructions=HOST_STARTUP_INSTRUCTIONS + "通过 fx-agent 读取工作流和共享经验，指定 software=nuke。素材问题可登记渲染问题单。",
+        "OmniDCCNuke",
+        instructions=HOST_STARTUP_INSTRUCTIONS + "通过 omnidcc 读取工作流和共享经验，指定 software=nuke。素材问题可登记渲染问题单。",
     )
     state = SimpleNamespace(mcp=mcp, connection=connection, version=version, event_log=None)
     for module in (graph, script, comp, render, batch):
@@ -214,7 +214,7 @@ def _select_advertised_session(connection: SerializedConnection, target: dict) -
 
 
 def main() -> None:
-    from fx_agent.shared_knowledge import prepare_local_data
+    from omnidcc.shared_knowledge import prepare_local_data
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8187)

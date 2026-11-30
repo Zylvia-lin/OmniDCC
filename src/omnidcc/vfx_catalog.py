@@ -38,7 +38,7 @@ def _catalog_connection():
         directory = _catalog_dir()
         if directory is None:
             return None
-        connection = json.loads((directory / "fx-agent-catalog.json").read_text(encoding="utf-8"))
+        connection = json.loads((directory / "omnidcc-catalog.json").read_text(encoding="utf-8"))
         port, token = connection["port"], connection["token"]
         if (
             type(port) is int
@@ -47,7 +47,7 @@ def _catalog_connection():
             and re.fullmatch(r"[0-9a-f-]{72}", token)
         ):
             return port, token
-        _log.debug("Ignoring malformed fx-agent-catalog.json connection metadata")
+        _log.debug("Ignoring malformed omnidcc-catalog.json connection metadata")
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return None
@@ -90,11 +90,11 @@ def _search(query: str, offset: int, limit: int, max_chars: int = _DEFAULT_MAX_C
     port, token = connection
     client = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        status = _request(client, "/integrations/fx-agent/status", token)
+        status = _request(client, "/integrations/omnidcc/status", token)
         if status.get("ready") is not True:
             return unavailable
         params = urlencode({"query": query, "offset": offset, "limit": limit})
-        result = _request(client, "/integrations/fx-agent/templates?" + params, token)
+        result = _request(client, "/integrations/omnidcc/templates?" + params, token)
         if not result:
             return unavailable
         return _trim_budget({**result, "available": True}, max_chars)
@@ -104,7 +104,7 @@ def _search(query: str, offset: int, limit: int, max_chars: int = _DEFAULT_MAX_C
         client.close()
 
 
-async def fx_search_published_templates(
+async def omnidcc_search_published_templates(
     query: str = "",
     offset: int = 0,
     limit: int = 10,

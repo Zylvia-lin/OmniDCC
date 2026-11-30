@@ -5,15 +5,15 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 from importlib.metadata import version
 
-from fx_agent import __version__
-from fx_agent.config import DEFAULT_HOUDINI_PORT, data_root
-from fx_agent.data_api import shared_functions
-from fx_agent.modules import TAXONOMY_VERSION
-from fx_agent.production import ProductionBridge, check_path, production_rules
-from fx_agent.task_tools import install_task_gates
-from fx_agent.tool_profiles import apply_tool_profile, resolve_tool_profile
-from fx_agent.vfx_catalog import fx_search_published_templates
-from fx_agent.workflow import HOST_STARTUP_INSTRUCTIONS
+from omnidcc import __version__
+from omnidcc.config import DEFAULT_HOUDINI_PORT, data_root
+from omnidcc.data_api import shared_functions
+from omnidcc.modules import TAXONOMY_VERSION
+from omnidcc.production import ProductionBridge, check_path, production_rules
+from omnidcc.task_tools import install_task_gates
+from omnidcc.tool_profiles import apply_tool_profile, resolve_tool_profile
+from omnidcc.vfx_catalog import omnidcc_search_published_templates
+from omnidcc.workflow import HOST_STARTUP_INSTRUCTIONS
 
 
 @asynccontextmanager
@@ -41,7 +41,7 @@ def get_server():
 
     Progress reporting, resources, prompts, validation and tool signatures
     remain upstream-owned. The wire server identity stays FXHoudini
-    during this initial integration; the installed plugin identity is fx-agent.
+    during this initial integration; the installed plugin identity is omnidcc.
     """
     os.environ.setdefault("HOUDINI_PORT", str(DEFAULT_HOUDINI_PORT))
     from fxhoudinimcp import prompts, resources, tools  # noqa: F401
@@ -54,34 +54,34 @@ def get_server():
     mcp._mcp_server.lifespan = houdini_lifespan
     for function in shared_functions():
         mcp.tool()(function)
-    mcp.tool()(fx_search_published_templates)
+    mcp.tool()(omnidcc_search_published_templates)
 
     from fxhoudinimcp._sdk import Context
 
-    from fx_agent.render_view import render_view_command
+    from omnidcc.render_view import render_view_command
 
     @mcp.tool()
-    async def fx_render_view_start(ctx: Context, node_path: str, pane_name: str = "FX_Render_View", frame: float | None = None, preview: bool = False) -> dict:
-        """Start a single frame in native Houdini Render View; leaves ROP parameters unchanged. Requires GUI. Poll fx_render_view_status, then save only after rendering stops."""
+    async def omnidcc_render_view_start(ctx: Context, node_path: str, pane_name: str = "OmniDCC_Render_View", frame: float | None = None, preview: bool = False) -> dict:
+        """Start a single frame in native Houdini Render View; leaves ROP parameters unchanged. Requires GUI. Poll omnidcc_render_view_status, then save only after rendering stops."""
         return await render_view_command(upstream_server._get_bridge(ctx), "start", node_path=node_path, pane_name=pane_name, frame=frame, preview=preview)
 
     @mcp.tool()
-    async def fx_render_view_status(ctx: Context, pane_name: str = "FX_Render_View") -> dict:
+    async def omnidcc_render_view_status(ctx: Context, pane_name: str = "OmniDCC_Render_View") -> dict:
         """Read native Render View progress, requested ROP/frame/token, image resolution and planes."""
         return await render_view_command(upstream_server._get_bridge(ctx), "status", pane_name=pane_name)
 
     @mcp.tool()
-    async def fx_render_view_save(ctx: Context, output_path: str, pane_name: str = "FX_Render_View", token: str | None = None, overwrite: bool = False) -> dict:
+    async def omnidcc_render_view_save(ctx: Context, output_path: str, pane_name: str = "OmniDCC_Render_View", token: str | None = None, overwrite: bool = False) -> dict:
         """Save a completed Render View frame and measure RGB plus Alpha pixels. Rejects running renders, stale tokens, changed frames and unapproved overwrites. Does not treat nonzero RGB as valid Alpha."""
         return await render_view_command(upstream_server._get_bridge(ctx), "save", output_path=output_path, pane_name=pane_name, token=token, overwrite=overwrite)
 
     @mcp.tool()
-    async def fx_render_view_stop(ctx: Context, pane_name: str = "FX_Render_View", token: str | None = None) -> dict:
+    async def omnidcc_render_view_stop(ctx: Context, pane_name: str = "OmniDCC_Render_View", token: str | None = None) -> dict:
         """Stop only the named Render View; an optional token guards against cancelling a newer render."""
         return await render_view_command(upstream_server._get_bridge(ctx), "stop", pane_name=pane_name, token=token)
 
     @mcp.tool()
-    async def fx_status() -> dict:
+    async def omnidcc_status() -> dict:
         """Get workstation version and data location; does not inspect a live scene."""
         return {
             "version": __version__,
@@ -89,29 +89,29 @@ def get_server():
             "data_root": str(data_root()),
             "houdini_status_tool": "get_houdini_connection_status",
             "nuke": {
-                "mcp_name": "fx-nuke",
+                "mcp_name": "omnidcc-nuke",
                 "target_version": "11.0",
                 "connection_status_tool": "get_nuke_connection_status",
             },
             "maya": {
-                "mcp_name": "fx-maya",
+                "mcp_name": "omnidcc-maya",
                 "connection_status_tool": "get_maya_scene_info",
                 "session_tool": "list_maya_sessions",
             },
             "production_rules_version": production_rules()["version"],
             "knowledge_mode": "text_only",
             "tool_profile": resolve_tool_profile(),
-            "template_library_tool": "fx_search_published_templates",
+            "template_library_tool": "omnidcc_search_published_templates",
             "module_taxonomy_version": TAXONOMY_VERSION,
-            "module_baseline_sync_tool": "fx_sync_module_baselines",
+            "module_baseline_sync_tool": "omnidcc_sync_module_baselines",
             "maintenance_tools_require_profile": "full",
             "task_gate_version": 2,
-            "task_gate_entry": "fx_begin_task",
+            "task_gate_entry": "omnidcc_begin_task",
         }
 
 
     @mcp.tool()
-    async def fx_check_production_path(value: str, purpose: str = "read") -> dict:
+    async def omnidcc_check_production_path(value: str, purpose: str = "read") -> dict:
         """Validate a proposed raw file path; not a live scene or dependency audit."""
         return check_path(value, purpose)
 

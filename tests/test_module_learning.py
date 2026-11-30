@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from fx_agent.learning import LearningStore
-from fx_agent.modules import TAXONOMY_VERSION, module_catalog
+from omnidcc.learning import LearningStore
+from omnidcc.modules import TAXONOMY_VERSION, module_catalog
 
 
 def experience(**changes):
@@ -118,19 +118,19 @@ def test_module_guides_are_available_without_live_houdini():
 
 @pytest.mark.asyncio
 async def test_module_tools_publish_schemas_and_forward_filters(tmp_path, monkeypatch):
-    from fx_agent.server import get_server
+    from omnidcc.server import get_server
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    monkeypatch.setenv("FX_AGENT_TOOL_PROFILE", "full")
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_TOOL_PROFILE", "full")
     get_server.cache_clear()
     store = LearningStore(tmp_path)
     item = store.submit(**experience(modules=["sop"]))
     try:
         server = get_server()
         tools = {tool.name: tool for tool in await server.list_tools()}
-        assert "fx_status" in tools
-        assert "module" in tools["fx_search_memory"].inputSchema["properties"]
-        assert "module" in tools["fx_get_learning_history"].inputSchema["properties"]
+        assert "omnidcc_status" in tools
+        assert "module" in tools["omnidcc_search_memory"].inputSchema["properties"]
+        assert "module" in tools["omnidcc_get_learning_history"].inputSchema["properties"]
         assert "get_workflow_guide" in tools
 
         async def call(name, arguments):
@@ -138,7 +138,7 @@ async def test_module_tools_publish_schemas_and_forward_filters(tmp_path, monkey
             return json.loads(result[0].text)
 
         feedback = await call(
-            "fx_record_feedback",
+            "omnidcc_record_feedback",
             {
                 "feedback": dict(
                     project_id="p",
@@ -157,25 +157,25 @@ async def test_module_tools_publish_schemas_and_forward_filters(tmp_path, monkey
                 )
             },
         )
-        assert (await call("fx_status", {}))["module_taxonomy_version"] == TAXONOMY_VERSION
-        catalog = await call("fx_get_module_catalog", {"software": "nuke"})
+        assert (await call("omnidcc_status", {}))["module_taxonomy_version"] == TAXONOMY_VERSION
+        catalog = await call("omnidcc_get_module_catalog", {"software": "nuke"})
         assert "pyro" not in {entry["module"] for entry in catalog["items"]}
-        found = await call("fx_search_memory", {"project_id": "p", "query": "", "module": "sop"})
+        found = await call("omnidcc_search_memory", {"project_id": "p", "query": "", "module": "sop"})
         assert found["items"][0]["memory_id"] == item["memory_id"]
-        assert (await call("fx_search_memory", {"project_id": "p", "query": "", "module": "pyro"}))[
+        assert (await call("omnidcc_search_memory", {"project_id": "p", "query": "", "module": "pyro"}))[
             "items"
         ] == []
         assert (
-            await call("fx_get_learning_history", {"project_id": "p", "shot_id": "s", "module": "sop"})
+            await call("omnidcc_get_learning_history", {"project_id": "p", "shot_id": "s", "module": "sop"})
         )["items"][0]["feedback_id"] == feedback["feedback_id"]
         assert (
-            await call("fx_get_learning_history", {"project_id": "p", "shot_id": "s", "module": "pyro"})
+            await call("omnidcc_get_learning_history", {"project_id": "p", "shot_id": "s", "module": "pyro"})
         )["items"] == []
-        guide = await call("fx_get_module_knowledge", {"project_id": "p", "module": "sop"})
+        guide = await call("omnidcc_get_module_knowledge", {"project_id": "p", "module": "sop"})
         assert guide["guide_topic"] == "model"
         assert guide["available"], "Admitted text-only experiences sync directly to module guides"
         assert "先检查尺度再调整" in guide["content"]
-        assert (await call("fx_refresh_module_guides", {"project_id": "p"}))["state"] == "current"
+        assert (await call("omnidcc_refresh_module_guides", {"project_id": "p"}))["state"] == "current"
     finally:
         get_server.cache_clear()
 
@@ -188,28 +188,28 @@ async def test_module_tools_publish_schemas_and_forward_filters(tmp_path, monkey
     ("maya", "建模", "modeling"), ("maya", "动画", "animation"), ("maya", "绑定", "rigging"),
 ])
 async def test_classified_experience_writes_only_its_module_guide(tmp_path, monkeypatch, software, label, module):
-    from fx_agent.data_api import fx_submit_experience
-    from fx_agent.memory import Experience
+    from omnidcc.data_api import omnidcc_submit_experience
+    from omnidcc.memory import Experience
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     lesson = experience(software=software, modules=[label])
-    result = await fx_submit_experience(Experience(**lesson))
+    result = await omnidcc_submit_experience(Experience(**lesson))
     relative = f"modules/global/{software}/{module}.md"
     assert [Path(path).as_posix() for path in result["module_guides"]["updated_paths"]] == [relative]
     content = (tmp_path / relative).read_text(encoding="utf-8")
     assert lesson["method"] in content
     if module == "vop":
-        assert "fx-workflow" in content
+        assert "houdini-workflow" in content
     assert not (tmp_path / f"modules/global/{software}/general.md").exists()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("modules", [["unclassified"], ["general", "sop"]])
 async def test_new_experience_requires_specific_classification(tmp_path, monkeypatch, modules):
-    from fx_agent.data_api import fx_submit_experience
-    from fx_agent.memory import Experience
+    from omnidcc.data_api import omnidcc_submit_experience
+    from omnidcc.memory import Experience
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     with pytest.raises(ValueError, match="module|general"):
-        await fx_submit_experience(Experience(**experience(modules=modules)))
+        await omnidcc_submit_experience(Experience(**experience(modules=modules)))
     assert not (tmp_path / "memory.sqlite3").exists()

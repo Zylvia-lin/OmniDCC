@@ -6,9 +6,9 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from fx_agent.config import data_root, database_path
-from fx_agent.memory import usable_sql
-from fx_agent.shared_knowledge import summary
+from omnidcc.config import data_root, database_path
+from omnidcc.memory import usable_sql
+from omnidcc.shared_knowledge import summary
 
 
 def export_summaries(database: Path, memory_ids: list[str]) -> list[dict]:

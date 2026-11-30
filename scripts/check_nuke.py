@@ -18,10 +18,10 @@ from mcp.client.stdio import stdio_client
 async def check(port: int, synthetic: bool, local_root: Path | None = None) -> None:
     env = dict(os.environ)
     if local_root is not None:
-        env.update(FX_AGENT_LOCAL_ROOT=str(local_root), FX_AGENT_DATA_ROOT=str(local_root))
+        env.update(OMNIDCC_LOCAL_ROOT=str(local_root), OMNIDCC_DATA_ROOT=str(local_root))
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "fx_agent.nuke_server", "--port", str(port)],
+        args=["-m", "omnidcc.nuke_server", "--port", str(port)],
         cwd=str(Path(__file__).resolve().parents[1]),
         env=env,
     )
@@ -57,7 +57,7 @@ async def check(port: int, synthetic: bool, local_root: Path | None = None) -> N
 def check_mock() -> None:
     from nukemcp.mock import MockNukeServer
 
-    with tempfile.TemporaryDirectory(prefix="fx-nuke-smoke-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="omnidcc-nuke-smoke-") as temporary:
         root = Path(temporary)
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))

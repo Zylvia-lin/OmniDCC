@@ -3,7 +3,7 @@
 import pytest
 from test_module_learning import experience
 
-from fx_agent.learning import LearningStore
+from omnidcc.learning import LearningStore
 
 
 def test_global_recall_retains_origin_and_checkpoint_isolation(tmp_path):
@@ -121,12 +121,12 @@ def test_undo_preserves_unrelated_new_experience(tmp_path):
 def test_global_hash_remains_compatible_with_a_real_legacy_payload(tmp_path):
     import hashlib
 
-    from fx_agent.store import compact
+    from omnidcc.store import compact
 
     store = LearningStore(tmp_path)
     value = experience()
     memory = store.submit(**value)["memory_id"]
-    from fx_agent.memory import Experience
+    from omnidcc.memory import Experience
 
     old = Experience(**value).model_dump(exclude={"source_ref", "reuse_scope"})
     old.pop("software")
@@ -143,12 +143,12 @@ def test_global_hash_remains_compatible_with_a_real_legacy_payload(tmp_path):
 async def test_mcp_global_dream_tools_work_without_a_project(tmp_path, monkeypatch):
     import json
 
-    from fx_agent.server import get_server
+    from omnidcc.server import get_server
 
     target = tmp_path / "target"
     item = LearningStore(target).submit(**experience(modules=["pyro"]))
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(target))
-    monkeypatch.setenv("FX_AGENT_TOOL_PROFILE", "full")
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(target))
+    monkeypatch.setenv("OMNIDCC_TOOL_PROFILE", "full")
     get_server.cache_clear()
     try:
         server = get_server()
@@ -157,11 +157,11 @@ async def test_mcp_global_dream_tools_work_without_a_project(tmp_path, monkeypat
             result = await server.call_tool(name, arguments)
             return json.loads(result[0].text)
 
-        assert (await call("fx_search_memory", {"query": "尺度"}))["items"]
-        assert (await call("fx_get_memory", {"memory_id": item["memory_id"]}))["project_id"] == "p"
-        plan = await call("fx_dream_memory", {"software": "houdini", "module": "pyro"})
+        assert (await call("omnidcc_search_memory", {"query": "尺度"}))["items"]
+        assert (await call("omnidcc_get_memory", {"memory_id": item["memory_id"]}))["project_id"] == "p"
+        plan = await call("omnidcc_dream_memory", {"software": "houdini", "module": "pyro"})
         result = await call(
-            "fx_dream_memory",
+            "omnidcc_dream_memory",
             {
                 "mode": "apply",
                 "software": "houdini",
@@ -180,9 +180,9 @@ async def test_mcp_global_dream_tools_work_without_a_project(tmp_path, monkeypat
                 ],
             },
         )
-        assert (await call("fx_get_dream_runs", {"run_id": result["run_id"]}))["created_ids"]
-        assert (await call("fx_get_dream_runs", {}))["items"]
-        assert (await call("fx_undo_dream", {"run_id": result["run_id"]}))["undone"]
+        assert (await call("omnidcc_get_dream_runs", {"run_id": result["run_id"]}))["created_ids"]
+        assert (await call("omnidcc_get_dream_runs", {}))["items"]
+        assert (await call("omnidcc_undo_dream", {"run_id": result["run_id"]}))["undone"]
     finally:
         get_server.cache_clear()
 

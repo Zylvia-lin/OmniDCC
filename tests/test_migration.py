@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from fx_agent.baselines import sync_baselines, validate_baselines
-from fx_agent.learning import LearningStore
-from fx_agent.migration import migrate_data
+from omnidcc.baselines import sync_baselines, validate_baselines
+from omnidcc.learning import LearningStore
+from omnidcc.migration import migrate_data
 
 
 def test_migration_preserves_rules_memories_and_baselines_after_move(tmp_path):
@@ -59,14 +59,14 @@ def test_migration_rejects_overlapping_roots_and_links(tmp_path):
 
 
 def test_cache_default_is_under_user_profile_and_redirects_old_checkout(tmp_path, monkeypatch):
-    from fx_agent.config import CHECKOUT_DATA, data_root
+    from omnidcc.config import CHECKOUT_DATA, data_root
 
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
-    monkeypatch.delenv("FX_AGENT_DATA_ROOT", raising=False)
+    monkeypatch.delenv("OMNIDCC_DATA_ROOT", raising=False)
     monkeypatch.chdir(tmp_path)
-    assert data_root() == tmp_path / ".fx-agent/cache"
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(CHECKOUT_DATA))
-    assert data_root() == tmp_path / ".fx-agent/cache"
+    assert data_root() == tmp_path / ".omnidcc/cache"
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(CHECKOUT_DATA))
+    assert data_root() == tmp_path / ".omnidcc/cache"
 
 
 @pytest.mark.parametrize("damage", ["corrupt_file", "missing_manifest"])
@@ -85,4 +85,4 @@ def test_corrupted_baseline_does_not_publish_destination(tmp_path, damage):
     with pytest.raises(ValueError, match="baseline"):
         migrate_data(source, target)
     assert not target.exists()
-    assert not list(tmp_path.glob(".fx-data-*"))
+    assert not list(tmp_path.glob(".omnidcc-data-*"))

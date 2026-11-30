@@ -2,7 +2,7 @@
 
 import os
 
-from fx_agent_nuke_compat import temporary_directory
+from omnidcc_nuke_compat import temporary_directory
 
 
 def _integer(value):
@@ -340,7 +340,7 @@ def duplicate_node(params):
     before = list(parent.nodes())
     selection = [(node, node.isSelected()) for node in before]
     try:
-        with parent, temporary_directory(prefix="fx-nuke-copy-") as directory:
+        with parent, temporary_directory(prefix="omnidcc-nuke-copy-") as directory:
             path = os.path.join(directory, "node.nk")
             for node in before:
                 node.setSelected(False)

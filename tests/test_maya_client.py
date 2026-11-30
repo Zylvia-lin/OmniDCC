@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from fx_agent.maya import client
-from fx_agent.maya.protocol import MAX_FRAME_BYTES, encode, receive
+from omnidcc.maya import client
+from omnidcc.maya.protocol import MAX_FRAME_BYTES, encode, receive
 
 
 @pytest.fixture
@@ -110,7 +110,7 @@ def test_stale_registry_wrong_software_and_failed_switch(bridges, tmp_path):
     connection = client.MayaConnection(tmp_path)
     select(connection, good)
     old = connection.target
-    with pytest.raises(ValueError, match="Not an FX Maya"):
+    with pytest.raises(ValueError, match="Not an OmniDCC Maya"):
         select(connection, wrong)
     assert connection.target == old
     with pytest.raises(ValueError, match="changed"):
@@ -172,8 +172,8 @@ def test_protocol_unicode_partial_reads_limits_and_eof():
     with pytest.raises(ValueError):
         receive(Peer(encode({})[:4] + b"[]"))
     root = Path(__file__).resolve().parents[1]
-    assert (root / "src/fx_agent/maya/protocol.py").read_bytes() == (
-        root / "integrations/maya/shared/fx_maya_bridge/protocol.py").read_bytes()
+    assert (root / "src/omnidcc/maya/protocol.py").read_bytes() == (
+        root / "integrations/maya/shared/omnidcc_maya_bridge/protocol.py").read_bytes()
 
 
 @pytest.mark.parametrize("port", [18186, 8187, 0, 65536, True])

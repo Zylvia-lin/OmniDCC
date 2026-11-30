@@ -9,14 +9,14 @@ param(
     [switch]$Plan
 )
 
-$script:FxAgentRoot = Split-Path -Parent $PSScriptRoot
+$script:OmniDCCRoot = Split-Path -Parent $PSScriptRoot
 
-function Invoke-FxChecked {
+function Invoke-OmniDCCChecked {
     param([string]$Executable, [string[]]$Arguments, [string]$Label)
     Write-Host "`n[$Label]" -ForegroundColor Cyan
     & $Executable @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "$Label 失败，退出码 $LASTEXITCODE。已完成步骤的备份保留在用户目录 .fx-agent-install-backups 中。"
+        throw "$Label 失败，退出码 $LASTEXITCODE。已完成步骤的备份保留在用户目录 .omnidcc-install-backups 中。"
     }
 }
 
@@ -28,7 +28,7 @@ function Resolve-InstallerDependency {
     if (-not $winget) {
         throw "未找到 $Name 或 WinGet。请先安装 $Name 并重新运行；脚本不会执行网络下载的 PowerShell 代码。"
     }
-    Invoke-FxChecked -Executable $winget.Source -Arguments @(
+    Invoke-OmniDCCChecked -Executable $winget.Source -Arguments @(
         'install', '--id', $PackageId, '--exact', '--source', 'winget',
         '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'
     ) -Label "安装依赖 $Name" | Out-Host
@@ -38,7 +38,7 @@ function Resolve-InstallerDependency {
     return $found.Source
 }
 
-function Assert-FxPortAvailable {
+function Assert-OmniDCCPortAvailable {
     param([int]$Port)
     $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), $Port
     try { $listener.Start() }
@@ -46,7 +46,7 @@ function Assert-FxPortAvailable {
     finally { $listener.Stop() }
 }
 
-function Find-FxNukeExecutable {
+function Find-OmniDCCNukeExecutable {
     param([string[]]$Roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}))
     $candidates = foreach ($directory in $Roots) {
         if (-not $directory -or -not (Test-Path -LiteralPath $directory -PathType Container)) { continue }
@@ -65,7 +65,7 @@ function Find-FxNukeExecutable {
     return $selected.Path
 }
 
-function Find-FxHoudiniPrefDir {
+function Find-OmniDCCHoudiniPrefDir {
     param([string[]]$Roots = @([Environment]::GetFolderPath('MyDocuments'), (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Documents')))
     if ($env:HOUDINI_USER_PREF_DIR -and (Test-Path -LiteralPath $env:HOUDINI_USER_PREF_DIR -PathType Container)) {
         return $env:HOUDINI_USER_PREF_DIR
@@ -83,9 +83,9 @@ function Find-FxHoudiniPrefDir {
     return $selected.Path
 }
 
-function Invoke-FxInstall {
+function Invoke-OmniDCCInstall {
     param(
-        [string]$AgentRoot = $script:FxAgentRoot,
+        [string]$AgentRoot = $script:OmniDCCRoot,
         [ValidateSet('Both', 'Houdini', 'Nuke', 'Maya', 'All')][string]$Components = 'Both',
         [string]$HoudiniPrefDir, [string]$NukeExe, [string]$MayaModulesDir,
         [ValidateRange(1, 65535)][int]$HoudiniPort = 18186,
@@ -104,7 +104,7 @@ function Invoke-FxInstall {
     if (-not $withMaya -and $Components -eq 'Both') {
         $codexConfigPath = Join-Path $UserProfileRoot '.codex/config.toml'
         if ((Test-Path -LiteralPath $codexConfigPath -PathType Leaf) -and
-            (Select-String -LiteralPath $codexConfigPath -Pattern '^\s*\[mcp_servers\.fx-maya\]' -Quiet)) {
+            (Select-String -LiteralPath $codexConfigPath -Pattern '^\s*\[mcp_servers\.omnidcc-maya\]' -Quiet)) {
             $withMaya = $true
             $autoMaya = $true
         }
@@ -114,17 +114,17 @@ function Invoke-FxInstall {
     }
     if ($withHoudini) {
         if ($HoudiniPort -in @(8100, 54321)) { throw '不能使用原 MCP 默认端口 8100 或 54321，请选择独立端口。' }
-        if (-not $HoudiniPrefDir) { $HoudiniPrefDir = Find-FxHoudiniPrefDir }
+        if (-not $HoudiniPrefDir) { $HoudiniPrefDir = Find-OmniDCCHoudiniPrefDir }
         $HoudiniPrefDir = (Resolve-Path -LiteralPath $HoudiniPrefDir -ErrorAction Stop).Path
         if (-not (Test-Path -LiteralPath $HoudiniPrefDir -PathType Container)) { throw 'Houdini 偏好路径必须是目录。' }
     }
     if ($withNuke) {
-        if (-not $NukeExe) { $NukeExe = Find-FxNukeExecutable }
+        if (-not $NukeExe) { $NukeExe = Find-OmniDCCNukeExecutable }
         $NukeExe = (Resolve-Path -LiteralPath $NukeExe -ErrorAction Stop).Path
         if (-not (Test-Path -LiteralPath $NukeExe -PathType Leaf)) { throw 'NukeExe 必须是已有程序文件。' }
         if ($NukePort -in @(8100, 8186, 18186, 54321) -or $NukePort -eq $HoudiniPort) { throw 'Nuke 端口必须与 Houdini、原版 8100 和 54321 不同。' }
     }
-    Write-Host "工程：$AgentRoot`n组件：$Components`n本机缓存：$(Join-Path $UserProfileRoot '.fx-agent/cache')"
+    Write-Host "工程：$AgentRoot`n组件：$Components`n本机缓存：$(Join-Path $UserProfileRoot '.omnidcc/cache')"
     if ($withHoudini) { Write-Host "Houdini 偏好：$HoudiniPrefDir；端口：$HoudiniPort" }
     if ($withNuke) { Write-Host "Nuke：$NukeExe；端口：$NukePort" }
     if ($withMaya) {
@@ -135,8 +135,8 @@ function Invoke-FxInstall {
         Write-Host '仅预览：未安装依赖、未修改配置。实际安装前会检查端口。'
         return
     }
-    if ($withHoudini) { Assert-FxPortAvailable $HoudiniPort }
-    if ($withNuke) { Assert-FxPortAvailable $NukePort }
+    if ($withHoudini) { Assert-OmniDCCPortAvailable $HoudiniPort }
+    if ($withNuke) { Assert-OmniDCCPortAvailable $NukePort }
     if ($withNuke) { $null = Resolve-InstallerDependency -Name 'git' -PackageId 'Git.Git' }
     $uv = Resolve-InstallerDependency -Name 'uv' -PackageId 'astral-sh.uv'
     $syncArgs = @('--cache-dir', (Join-Path $AgentRoot '.cache/uv'), 'sync', '--project', $AgentRoot,
@@ -145,7 +145,7 @@ function Invoke-FxInstall {
     $previousEnvironment = $env:UV_PROJECT_ENVIRONMENT
     try {
         $env:UV_PROJECT_ENVIRONMENT = Join-Path $AgentRoot '.venv'
-        Invoke-FxChecked -Executable $uv -Arguments $syncArgs -Label '同步依赖'
+        Invoke-OmniDCCChecked -Executable $uv -Arguments $syncArgs -Label '同步依赖'
     }
     finally { $env:UV_PROJECT_ENVIRONMENT = $previousEnvironment }
     $python = Join-Path $AgentRoot '.venv/Scripts/python.exe'
@@ -154,23 +154,23 @@ function Invoke-FxInstall {
     $nukeArgs = @((Join-Path $AgentRoot 'scripts/install_nuke.py'), '--port', "$NukePort")
     $mayaArgs = @((Join-Path $AgentRoot 'scripts/install_maya.py'), '--modules-dir', $MayaModulesDir)
     if ($Components -eq 'Nuke') { $nukeArgs += '--require-shared-agent' }
-    if ($withMaya) { Invoke-FxChecked -Executable $python -Arguments $mayaArgs -Label '检查Maya配置' }
-    if ($withHoudini) { Invoke-FxChecked -Executable $python -Arguments $houArgs -Label '检查Houdini配置' }
+    if ($withMaya) { Invoke-OmniDCCChecked -Executable $python -Arguments $mayaArgs -Label '检查Maya配置' }
+    if ($withHoudini) { Invoke-OmniDCCChecked -Executable $python -Arguments $houArgs -Label '检查Houdini配置' }
     if ($withNuke) {
-        Invoke-FxChecked -Executable $python -Arguments ($nukeArgs + @('--prepare')) -Label '准备Nuke桥接'
+        Invoke-OmniDCCChecked -Executable $python -Arguments ($nukeArgs + @('--prepare')) -Label '准备Nuke桥接'
     }
-    Invoke-FxChecked -Executable $python -Arguments @('-m', 'fx_agent.shared_knowledge') -Label '初始化本机缓存'
-    if ($withHoudini) { Invoke-FxChecked -Executable $python -Arguments ($houArgs + @('--apply')) -Label '安装Houdini插件' }
-    if ($withNuke) { Invoke-FxChecked -Executable $python -Arguments ($nukeArgs + @('--apply')) -Label '安装Nuke插件' }
-    if ($withMaya) { Invoke-FxChecked -Executable $python -Arguments ($mayaArgs + @('--apply')) -Label '安装Maya模块' }
+    Invoke-OmniDCCChecked -Executable $python -Arguments @('-m', 'omnidcc.shared_knowledge') -Label '初始化本机缓存'
+    if ($withHoudini) { Invoke-OmniDCCChecked -Executable $python -Arguments ($houArgs + @('--apply')) -Label '安装Houdini插件' }
+    if ($withNuke) { Invoke-OmniDCCChecked -Executable $python -Arguments ($nukeArgs + @('--apply')) -Label '安装Nuke插件' }
+    if ($withMaya) { Invoke-OmniDCCChecked -Executable $python -Arguments ($mayaArgs + @('--apply')) -Label '安装Maya模块' }
     Write-Host "`n安装配置完成。请启动所选软件，并重启 Codex 或新建聊天。" -ForegroundColor Green
-    Write-Host '软件连接与实际效果尚需启动后验证；旧配置备份位于 ~/.fx-agent-install-backups，记忆未删除。'
+    Write-Host '软件连接与实际效果尚需启动后验证；旧配置备份位于 ~/.omnidcc-install-backups，记忆未删除。'
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
     $ErrorActionPreference = 'Stop'
     [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-    try { Invoke-FxInstall @PSBoundParameters }
+    try { Invoke-OmniDCCInstall @PSBoundParameters }
     catch {
         Write-Host "安装失败：$($_.Exception.Message)" -ForegroundColor Red
         Write-Host '停止了后续步骤；单个安装器有独立备份和回退，已成功的前置步骤不会统一撤销。'

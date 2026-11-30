@@ -15,12 +15,12 @@ SPEC.loader.exec_module(installer)
 
 
 def test_nuke_registration_keeps_houdini_and_other_settings():
-    original = '[mcp_servers.fx-agent]\ncommand="houdini"\n[mcp_servers.other]\ncommand="other"\n'
+    original = '[mcp_servers.omnidcc-houdini]\ncommand="houdini"\n[mcp_servers.other]\ncommand="other"\n'
     updated = installer.nuke_config(original, ROOT, 8187)
     parsed = tomllib.loads(updated)
-    assert parsed["mcp_servers"]["fx-agent"]["command"] == "houdini"
+    assert parsed["mcp_servers"]["omnidcc-houdini"]["command"] == "houdini"
     assert parsed["mcp_servers"]["other"]["command"] == "other"
-    assert parsed["mcp_servers"]["fx-nuke"]["args"][-1] == "8187"
+    assert parsed["mcp_servers"]["omnidcc-nuke"]["args"][-1] == "8187"
     assert installer.nuke_config(updated, ROOT, 8187) == updated
 
 
@@ -32,7 +32,7 @@ def test_nuke_startup_keeps_user_code_and_gates_old_versions():
     assert installer.menu_content(result, ROOT, 8187) == result
     with pytest.raises(ValueError):
         installer.menu_content(original + installer.BEGIN, ROOT, 8187)
-    embedded = 'documentation = """\n# BEGIN FX AGENT NUKE\nexample\n# END FX AGENT NUKE\n"""\n'
+    embedded = 'documentation = """\n# BEGIN OMNIDCC NUKE\nexample\n# END OMNIDCC NUKE\n"""\n'
     assert installer.menu_content(embedded, ROOT, 8187).startswith(embedded)
 
 
@@ -64,30 +64,30 @@ def test_nuke_only_setup_requires_the_current_shared_memory_entry(tmp_path, monk
     assert exited.value.code == 2
     config = tmp_path / ".codex/config.toml"
     config.parent.mkdir()
-    config.write_text('[mcp_servers.fx-agent.env]\nFX_AGENT_DATA_ROOT="C:/other/data"\n')
+    config.write_text('[mcp_servers.omnidcc-houdini.env]\nOMNIDCC_DATA_ROOT="C:/other/data"\n')
     with pytest.raises(SystemExit):
         installer.main()
     import json
 
-    env = "[mcp_servers.fx-agent.env]\nFX_AGENT_DATA_ROOT=" + json.dumps(str(ROOT / "data")) + "\n"
+    env = "[mcp_servers.omnidcc-houdini.env]\nOMNIDCC_DATA_ROOT=" + json.dumps(str(ROOT / "data")) + "\n"
     valid_command = "command=" + json.dumps(str(ROOT / ".venv/Scripts/python.exe")) + "\n"
     for settings in (
         "",  # An env subtable alone is not a launchable server.
-        valid_command + 'args=["-m","fx_agent"]\nenabled=false\n',
-        'command="other-program"\nargs=["-m","fx_agent"]\n',
-        'command=".venv/Scripts/python.exe"\nargs=["-m","fx_agent"]\n',
+        valid_command + 'args=["-m","omnidcc"]\nenabled=false\n',
+        'command="other-program"\nargs=["-m","omnidcc"]\n',
+        'command=".venv/Scripts/python.exe"\nargs=["-m","omnidcc"]\n',
         valid_command + 'args=["-m","other_module"]\n',
     ):
-        config.write_text("[mcp_servers.fx-agent]\n" + settings + env)
+        config.write_text("[mcp_servers.omnidcc-houdini]\n" + settings + env)
         with pytest.raises(SystemExit):
             installer.main()
-    config.write_text("[mcp_servers.fx-agent]\n" + valid_command + 'args=["-m","fx_agent"]\n' + env)
+    config.write_text("[mcp_servers.omnidcc-houdini]\n" + valid_command + 'args=["-m","omnidcc"]\n' + env)
     installer.main()  # Preview only; no user files changed.
     config.write_text(
-        "[mcp_servers.fx-agent]\n"
+        "[mcp_servers.omnidcc-houdini]\n"
         + valid_command
-        + 'args=["-m","fx_agent"]\n'
-        + '[mcp_servers.fx-agent.env]\nFX_AGENT_DATA_ROOT="data"\n'
+        + 'args=["-m","omnidcc"]\n'
+        + '[mcp_servers.omnidcc-houdini.env]\nOMNIDCC_DATA_ROOT="data"\n'
     )
     with pytest.raises(SystemExit):
         installer.main()

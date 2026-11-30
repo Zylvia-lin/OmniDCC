@@ -6,15 +6,15 @@ import json
 
 from maya import cmds, mel
 
-MENU = "fxMayaMCPMenu"
-STATE = "fxMayaMCPMenuState"
-START = "fxMayaMCPMenuStart"
-STOP = "fxMayaMCPMenuStop"
+MENU = "omnidccMayaMCPMenu"
+STATE = "omnidccMayaMCPMenuState"
+START = "omnidccMayaMCPMenuStart"
+STOP = "omnidccMayaMCPMenuStop"
 enabled = False
 
 
 def status():
-    import fx_maya_bridge as bridge
+    import omnidcc_maya_bridge as bridge
 
     active = bridge._bridge is not None and bridge._bridge.running
     info = bridge.identity(bridge._bridge.port if active else 0)
@@ -35,21 +35,21 @@ def refresh(*unused):
 
 
 def start(*unused):
-    import fx_maya_bridge as bridge
+    import omnidcc_maya_bridge as bridge
 
     bridge.start()
     refresh()
 
 
 def stop(*unused):
-    import fx_maya_bridge as bridge
+    import omnidcc_maya_bridge as bridge
 
     bridge.stop()
     refresh()
 
 
 def show_info(*unused):
-    cmds.confirmDialog(title="FX Maya MCP", message=json.dumps(status(), ensure_ascii=False, indent=2), button=[u"关闭"])
+    cmds.confirmDialog(title="OmniDCC Maya MCP", message=json.dumps(status(), ensure_ascii=False, indent=2), button=[u"关闭"])
 
 
 def install(*unused):
@@ -57,8 +57,8 @@ def install(*unused):
         return
     if cmds.menu(MENU, exists=True):
         cmds.deleteUI(MENU, menu=True)
-    parent = mel.eval("$fxMayaMainWindow = $gMainWindow")
-    cmds.menu(MENU, label="FX Maya MCP", parent=parent, tearOff=False, postMenuCommand=refresh)
+    parent = mel.eval("$omnidccMayaMainWindow = $gMainWindow")
+    cmds.menu(MENU, label="OmniDCC Maya MCP", parent=parent, tearOff=False, postMenuCommand=refresh)
     cmds.menuItem(STATE, parent=MENU, label=u"读取状态…", enable=False)
     cmds.menuItem(parent=MENU, divider=True)
     cmds.menuItem(START, parent=MENU, label=u"启动 MCP 桥接", command=start)

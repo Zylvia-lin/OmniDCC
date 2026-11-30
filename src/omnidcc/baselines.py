@@ -13,9 +13,9 @@ from contextlib import contextmanager, suppress
 from importlib.metadata import distribution
 from pathlib import Path
 
-from fx_agent import __version__
-from fx_agent.fs_utils import contained, copy_verified, file_hash
-from fx_agent.store import compact
+from omnidcc import __version__
+from omnidcc.fs_utils import contained, copy_verified, file_hash
+from omnidcc.store import compact
 
 
 def _identity(manifest: dict) -> str:
@@ -29,7 +29,7 @@ def validate_baseline(folder: Path) -> dict:
     if (
         not re.fullmatch(r"[a-z][a-z0-9-]{0,63}|[a-f0-9]{64}", folder.name)
         or manifest.get("schema_version") != 1
-        or manifest.get("source") not in {"fxhoudinimcp", "fx-agent"}
+        or manifest.get("source") not in {"fxhoudinimcp", "omnidcc"}
         or not re.fullmatch(r"[a-f0-9]{64}", str(manifest.get("snapshot_id", "")))
         or _identity(manifest) != manifest["snapshot_id"]
     ):
@@ -292,7 +292,7 @@ def write_baseline_indexes(root: Path) -> None:
                 software == "houdini"
                 and snapshot["source"] != "fxhoudinimcp"
                 or software in ("nuke", "maya")
-                and snapshot["source"] != "fx-agent"
+                and snapshot["source"] != "omnidcc"
             ):
                 continue
             target = "../../../" + snapshot["relative_path"]
@@ -357,11 +357,11 @@ def _sync_baselines(root: Path) -> dict:
     sources = [("fxhoudinimcp", package.version, upstream + licenses)]
     project = Path(__file__).resolve().parents[2]
     skill_names = (
-        "fx-workflow",
-        "fx-learning",
+        "houdini-workflow",
+        "omnidcc-learning",
         "nuke-workflow",
         "maya-workflow",
-        "fx-visual-critique",
+        "omnidcc-visual-critique",
     )
     skills = [
         (project / "skills" / name / "SKILL.md", f"skills/{name}/SKILL.md")
@@ -374,7 +374,7 @@ def _sync_baselines(root: Path) -> dict:
         for ref in sorted((project / "skills" / name / "references").rglob("*.md"))
     ]
     if all(path.is_file() for path, _ in skills):
-        sources.append(("fx-agent", __version__, skills + skill_refs))
+        sources.append(("omnidcc", __version__, skills + skill_refs))
     base = contained(root, "baselines")
     if base != root / "baselines":
         raise ValueError("Baseline directories must not be links")

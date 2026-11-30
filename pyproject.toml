@@ -3,9 +3,9 @@ requires = ["hatchling>=1.25,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "fx-agent"
+name = "omnidcc"
 version = "0.1.0"
-description = "Host-operated Houdini FX agent with persistent production knowledge"
+description = "Host-operated multi-DCC agent with persistent production knowledge"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -17,8 +17,9 @@ dependencies = [
 ]
 
 [project.scripts]
-fx-agent = "fx_agent.__main__:main"
-fx-maya = "fx_agent.maya.server:main"
+omnidcc = "omnidcc.__main__:main"
+omnidcc-houdini = "omnidcc.__main__:main"
+omnidcc-maya = "omnidcc.maya.server:main"
 
 [dependency-groups]
 dev = [
@@ -33,7 +34,7 @@ nuke = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/fx_agent"]
+packages = ["src/omnidcc"]
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -53,7 +54,7 @@ include = [
     "/uv.lock",
     "/plugin.json",
     "/mcp.json",
-    "/Install-FX-Agent.bat",
+    "/Install-OmniDCC.bat",
     "/.gitattributes",
     "/.gitignore",
 ]
@@ -77,10 +78,10 @@ ignore = ["E501"]
 [tool.ruff.lint.per-file-ignores]
 # These files deliberately run unchanged in Maya/Nuke Python 2.7 interpreters.
 "integrations/maya/**/*.py" = ["UP", "SIM105"]
-"integrations/maya/shared/plug-ins/fx_maya_plugin.py" = ["E402", "UP", "SIM105"]
+"integrations/maya/shared/plug-ins/omnidcc_maya_plugin.py" = ["E402", "UP", "SIM105"]
 "integrations/maya/verify_runtime.py" = ["E402", "UP"]
 "integrations/nuke/*.py" = ["UP", "B904", "B905", "SIM105"]
-"src/fx_agent/maya/protocol.py" = ["UP"]
+"src/omnidcc/maya/protocol.py" = ["UP"]
 
 [tool.uv.sources]
 nuke-mcp = { git = "https://github.com/kleer001/nuke-mcp.git", rev = "6cbed80a2f35b997263fc51c988c5bb1405657fd" }

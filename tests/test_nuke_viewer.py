@@ -12,8 +12,8 @@ import pytest
 
 @pytest.fixture
 def viewer_module(monkeypatch, tmp_path):
-    path = Path(__file__).resolve().parents[1] / "integrations/nuke/fx_agent_nuke_viewer.py"
-    spec = importlib.util.spec_from_file_location("fx_viewer_test", path)
+    path = Path(__file__).resolve().parents[1] / "integrations/nuke/omnidcc_nuke_viewer.py"
+    spec = importlib.util.spec_from_file_location("omnidcc_viewer_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     values = {"channels": "rgba", "gain": 1.0, "gamma": 1.0, "frame": 113,
@@ -174,15 +174,15 @@ def test_fit_invokes_only_unique_native_f_action(viewer_module):
 
 
 def test_main_thread_result_with_nuke_object_is_json_safe(monkeypatch):
-    path = Path(__file__).resolve().parents[1] / "integrations/nuke/fx_agent_nuke.py"
-    spec = importlib.util.spec_from_file_location("fx_json_test", path)
+    path = Path(__file__).resolve().parents[1] / "integrations/nuke/omnidcc_nuke.py"
+    spec = importlib.util.spec_from_file_location("omnidcc_json_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     class Bridge:
         def _run_in_nuke(self, callback, *args): return callback(*args)
     addon = SimpleNamespace(NukeMCPServer=Bridge, _get_nuke=lambda: SimpleNamespace(
         GUI=True, executeInMainThreadWithResult=lambda callback, args: callback(*args)))
-    monkeypatch.setitem(sys.modules, "fx_agent_nuke_addon", addon)
+    monkeypatch.setitem(sys.modules, "omnidcc_nuke_addon", addon)
     module._install_dispatch(addon)
     value = Bridge()._run_in_nuke(lambda: {"format": object(), "gain": [1.0, 2.0]})
     json.dumps(value)
@@ -194,10 +194,10 @@ def test_script_format_contains_stable_dimensions(viewer_module, monkeypatch):
     fmt = SimpleNamespace(width=lambda: 1920, height=lambda: 804,
                           pixelAspect=lambda: 1, name=lambda: "shot")
     addon = SimpleNamespace(
-        _fx_original_script_info=lambda params: {"status": "ok", "result": {"format": "<Format object>"}},
+        _omnidcc_original_script_info=lambda params: {"status": "ok", "result": {"format": "<Format object>"}},
         _get_nuke=lambda: SimpleNamespace(root=lambda: SimpleNamespace(format=lambda: fmt)),
     )
-    monkeypatch.setitem(sys.modules, "fx_agent_nuke_addon", addon)
+    monkeypatch.setitem(sys.modules, "omnidcc_nuke_addon", addon)
     assert module.get_script_info({})["result"]["format"] == {
         "width": 1920, "height": 804, "pixel_aspect": 1, "name": "shot",
     }

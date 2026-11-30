@@ -7,9 +7,9 @@ import sqlite3
 import uuid
 from pathlib import Path
 
-from fx_agent.fs_utils import contained, file_hash
-from fx_agent.modules import CATALOGS, WORKFLOW_SKILLS, normalize_modules
-from fx_agent.store import Store, compact, scope_id
+from omnidcc.fs_utils import contained, file_hash
+from omnidcc.modules import CATALOGS, WORKFLOW_SKILLS, normalize_modules
+from omnidcc.store import Store, compact, scope_id
 
 START = "<!-- FX MODULE LEARNING START -->"
 END = "<!-- FX MODULE LEARNING END -->"
@@ -118,7 +118,7 @@ class ModuleGuides(Store):
         # Serialize the snapshot, Markdown publication and cache state across MCP processes.
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            from fx_agent.memory import usable_sql
+            from omnidcc.memory import usable_sql
 
             token = db.execute("SELECT token FROM knowledge_state WHERE id=1").fetchone()[0]
             rows = db.execute(
@@ -290,6 +290,6 @@ def refresh_guides(root: Path, project_id: str = "") -> dict:
         return {
             "state": "pending_rebuild",
             "error": str(error),
-            "repair_tool": "fx_refresh_module_guides",
-            "repair_note": "Set FX_AGENT_TOOL_PROFILE=full to invoke fx_refresh_module_guides",
+            "repair_tool": "omnidcc_refresh_module_guides",
+            "repair_note": "Set OMNIDCC_TOOL_PROFILE=full to invoke omnidcc_refresh_module_guides",
         }

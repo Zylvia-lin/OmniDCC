@@ -2,7 +2,7 @@
 
 import pytest
 
-from fx_agent.learning import LearningStore
+from omnidcc.learning import LearningStore
 
 
 def experience(software):

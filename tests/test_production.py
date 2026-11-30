@@ -12,7 +12,7 @@ CACHE = "$HIP/geo/$OS/$OS.$F4.bgeo.sc"
     "path", ["$HIP/assets/a.bgeo.sc", "${HIP}/tex/a.<UDIM>.exr", "$HIP/a.$F4.bgeo.sc"]
 )
 def test_project_relative_reads_are_accepted(path):
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     assert policy.check_path(path, "read")["valid"]
 
 
@@ -30,12 +30,12 @@ def test_project_relative_reads_are_accepted(path):
     ],
 )
 def test_absolute_external_and_unevaluable_reads_are_rejected(path):
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     assert not policy.check_path(path, "read")["valid"]
 
 
 def test_cache_template_is_exact_and_rules_are_not_mutable():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     assert policy.check_path(CACHE, "filecache")["valid"]
     assert not policy.check_path("$HIP/geo/file.$F.bgeo.sc", "filecache")["valid"]
     first = policy.production_rules()
@@ -45,7 +45,7 @@ def test_cache_template_is_exact_and_rules_are_not_mutable():
 
 @pytest.mark.asyncio
 async def test_build_guard_rejects_file_paths_before_any_scene_mutation():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     upstream = AsyncMock(return_value={"success": True})
     with pytest.raises(ValueError, match="HIP"):
         await policy.guard_command(
@@ -64,7 +64,7 @@ async def test_build_guard_rejects_file_paths_before_any_scene_mutation():
 
 @pytest.mark.asyncio
 async def test_build_guard_sets_supported_explicit_filecache_parameters_without_mutating_request():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     original = {
         "parent_path": "/obj/fx",
         "nodes": [{"type": "filecache::2.0", "name": "smoke_cache"}],
@@ -84,7 +84,7 @@ async def test_build_guard_sets_supported_explicit_filecache_parameters_without_
 
 @pytest.mark.asyncio
 async def test_existing_node_parameter_guard_uses_actual_node_type():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     upstream = AsyncMock(return_value={"type": {"name": "file", "category": "Sop"}})
     with pytest.raises(ValueError):
         await policy.guard_command(
@@ -109,7 +109,7 @@ async def test_existing_node_parameter_guard_uses_actual_node_type():
 
 @pytest.mark.asyncio
 async def test_bridge_adapter_enforces_rules_and_passes_original_timeout(monkeypatch):
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     call = AsyncMock(return_value={"ok": True})
     monkeypatch.setattr("fxhoudinimcp.bridge.HoudiniBridge.execute", call)
     bridge = policy.ProductionBridge()
@@ -127,7 +127,7 @@ async def test_bridge_adapter_enforces_rules_and_passes_original_timeout(monkeyp
 
 @pytest.mark.asyncio
 async def test_alias_expressions_tuple_values_and_sop_chain_cannot_bypass_rules():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     for command, params in (
         (
             "graph.build_network",
@@ -164,7 +164,7 @@ async def test_alias_expressions_tuple_values_and_sop_chain_cannot_bypass_rules(
 
 @pytest.mark.asyncio
 async def test_cache_write_checks_actual_output_not_only_template_knobs():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     actual = "D:/outside/cache.0001.bgeo.sc"
 
     async def read(command, params):
@@ -188,7 +188,7 @@ async def test_cache_write_checks_actual_output_not_only_template_knobs():
 
 @pytest.mark.asyncio
 async def test_native_simulation_helpers_normalize_created_filecache(monkeypatch):
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     call = AsyncMock(
         side_effect=[
             {"cache_path": "/obj/f/cache"},
@@ -205,7 +205,7 @@ async def test_native_simulation_helpers_normalize_created_filecache(monkeypatch
 
 @pytest.mark.asyncio
 async def test_simulation_helper_does_not_hide_parameter_write_failures(monkeypatch):
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     call = AsyncMock(
         side_effect=[
             {"success": True, "cache_path": "/obj/f/cache"},
@@ -220,7 +220,7 @@ async def test_simulation_helper_does_not_hide_parameter_write_failures(monkeypa
 
 @pytest.mark.asyncio
 async def test_incompatible_import_helper_fails_before_mutation_with_alternative():
-    policy = importlib.import_module("fx_agent.production")
+    policy = importlib.import_module("omnidcc.production")
     with pytest.raises(ValueError, match="build_network"):
         await policy.guard_command(
             "scene.import_file", {"file_path": "$HIP/assets/a.bgeo"}, AsyncMock()

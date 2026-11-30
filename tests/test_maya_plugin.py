@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_plugin_without_file_uses_mod_root_and_manages_bridge(monkeypatch):
-    bridge = types.ModuleType("fx_maya_bridge")
+    bridge = types.ModuleType("omnidcc_maya_bridge")
     bridge.start, bridge.stop = Mock(), Mock()
     bridge.ui = types.SimpleNamespace(enabled=False, install=Mock(), uninstall=Mock())
     maya = types.ModuleType("maya")
@@ -26,9 +26,9 @@ def test_plugin_without_file_uses_mod_root_and_manages_bridge(monkeypatch):
                                             asMPxPtr=lambda value: value)
     maya.utils = types.SimpleNamespace(executeDeferred=Mock())
     monkeypatch.setitem(sys.modules, "maya", maya)
-    monkeypatch.setitem(sys.modules, "fx_maya_bridge", bridge)
+    monkeypatch.setitem(sys.modules, "omnidcc_maya_bridge", bridge)
     namespace = {"__name__": "test_plugin_without_file"}
-    path = ROOT / "integrations/maya/shared/plug-ins/fx_maya_plugin.py"
+    path = ROOT / "integrations/maya/shared/plug-ins/omnidcc_maya_plugin.py"
     original = list(sys.path)
     try:
         exec(compile(path.read_bytes(), str(path), "exec"), namespace)
@@ -54,15 +54,15 @@ def test_installer_mod_config_preserves_dccs_and_rejects_conflicts(tmp_path):
     data = tmp_path / "共享数据"
     import tomllib
 
-    original = '[mcp_servers.fx-agent]\ncommand="old"\n[mcp_servers.fx-agent.env]\nFX_AGENT_DATA_ROOT=' + json.dumps(str(data)) + '\n[mcp_servers.fx-nuke]\ncommand="nuke"\nargs=["--port","8187"]\n'
+    original = '[mcp_servers.omnidcc-houdini]\ncommand="old"\n[mcp_servers.omnidcc-houdini.env]\nOMNIDCC_DATA_ROOT=' + json.dumps(str(data)) + '\n[mcp_servers.omnidcc-nuke]\ncommand="nuke"\nargs=["--port","8187"]\n'
     changed = installer.maya_config(original, ROOT, data, (18770, 18771))
     config = tomllib.loads(changed)
-    assert config["mcp_servers"]["fx-nuke"] == tomllib.loads(original)["mcp_servers"]["fx-nuke"]
-    assert config["mcp_servers"]["fx-agent"] == tomllib.loads(original)["mcp_servers"]["fx-agent"]
-    assert "fx-maya" in config["mcp_servers"]
+    assert config["mcp_servers"]["omnidcc-nuke"] == tomllib.loads(original)["mcp_servers"]["omnidcc-nuke"]
+    assert config["mcp_servers"]["omnidcc-houdini"] == tomllib.loads(original)["mcp_servers"]["omnidcc-houdini"]
+    assert "omnidcc-maya" in config["mcp_servers"]
     assert installer.maya_config(changed, ROOT, data, (18770, 18771)) == changed
     module = installer.module_content(ROOT, data)
-    assert "plug-ins" in module and "FX_MAYA_PORT" not in module
+    assert "plug-ins" in module and "OMNIDCC_MAYA_PORT" not in module
     assert str(data.as_posix()) in module
     with pytest.raises(ValueError, match="share"):
         installer.maya_config(original, ROOT, tmp_path / "other", (18770,))
@@ -72,7 +72,7 @@ def test_installer_mod_config_preserves_dccs_and_rejects_conflicts(tmp_path):
 
 @pytest.fixture
 def bridge_module(monkeypatch):
-    path = ROOT / "integrations/maya/shared/fx_maya_bridge/__init__.py"
+    path = ROOT / "integrations/maya/shared/omnidcc_maya_bridge/__init__.py"
     spec = importlib.util.spec_from_file_location("maya_bridge_test", path, submodule_search_locations=[str(path.parent)])
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, "maya_bridge_test", module)
@@ -80,7 +80,7 @@ def bridge_module(monkeypatch):
     lighting = types.ModuleType("maya_bridge_test.lighting")
     lighting.dispatch = Mock(return_value={"success": True})
     monkeypatch.setitem(sys.modules, "maya_bridge_test.lighting", lighting)
-    info = {"software": "maya", "service": "fx-maya-bridge", "session_id": "real-id",
+    info = {"software": "maya", "service": "omnidcc-maya-bridge", "session_id": "real-id",
             "pid": 1, "port": 0, "scene_path": "D:/灯光.ma"}
     monkeypatch.setattr(module, "identity", lambda port: info | {"port": port})
     yield module, lighting

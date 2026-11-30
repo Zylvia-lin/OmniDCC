@@ -13,7 +13,7 @@ from mcp.client.stdio import stdio_client
 async def check(final_script: str) -> None:
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "fx_agent.nuke_server"],
+        args=["-m", "omnidcc.nuke_server"],
         cwd=str(Path(__file__).resolve().parents[1]),
     )
     async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:

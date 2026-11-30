@@ -5,8 +5,8 @@ import json
 import sys
 from pathlib import Path
 
-from fx_agent.baselines import sync_baselines
-from fx_agent.config import data_root
+from omnidcc.baselines import sync_baselines
+from omnidcc.config import data_root
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

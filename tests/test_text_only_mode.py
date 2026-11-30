@@ -4,61 +4,61 @@ import json
 
 import pytest
 
-from fx_agent.data_api import fx_prepare_task_brief
-from fx_agent.learning import LearningStore
-from fx_agent.memory import MemoryStore
-from fx_agent.module_guides import ModuleGuides
-from fx_agent.server import get_server
-from fx_agent.task_gates import TaskGates, TaskSpec, check_knowledge_gate
-from fx_agent.tool_profiles import TEXT_ONLY_HIDDEN_FX_TOOLS, resolve_tool_profile
+from omnidcc.data_api import omnidcc_prepare_task_brief
+from omnidcc.learning import LearningStore
+from omnidcc.memory import MemoryStore
+from omnidcc.module_guides import ModuleGuides
+from omnidcc.server import get_server
+from omnidcc.task_gates import TaskGates, TaskSpec, check_knowledge_gate
+from omnidcc.tool_profiles import TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS, resolve_tool_profile
 
 REMOVED_LEGACY_PROJECT_TOOLS = (
-    "fx_archive_case",
-    "fx_get_case",
-    "fx_validate_case",
-    "fx_plan_effect_study",
-    "fx_get_effect_learning_queue",
-    "fx_refine_effect",
-    "fx_plan_template_import",
-    "fx_learn_templates",
-    "fx_search_templates",
-    "fx_get_template",
-    "fx_validate_template",
-    "fx_export_template",
-    "fx_learn_template_experience",
-    "fx_annotate_template_effects",
-    "fx_merge_effect_cards",
-    "fx_search_effects",
-    "fx_get_effect",
-    "fx_review_template_effects",
-    "fx_import_data",
-    "fx_get_import_records",
-    "fx_resolve_import_memory",
+    "omnidcc_archive_case",
+    "omnidcc_get_case",
+    "omnidcc_validate_case",
+    "omnidcc_plan_effect_study",
+    "omnidcc_get_effect_learning_queue",
+    "omnidcc_refine_effect",
+    "omnidcc_plan_template_import",
+    "omnidcc_learn_templates",
+    "omnidcc_search_templates",
+    "omnidcc_get_template",
+    "omnidcc_validate_template",
+    "omnidcc_export_template",
+    "omnidcc_learn_template_experience",
+    "omnidcc_annotate_template_effects",
+    "omnidcc_merge_effect_cards",
+    "omnidcc_search_effects",
+    "omnidcc_get_effect",
+    "omnidcc_review_template_effects",
+    "omnidcc_import_data",
+    "omnidcc_get_import_records",
+    "omnidcc_resolve_import_memory",
 )
 
 
 def test_default_tool_profile_is_text_only_and_hides_legacy_project_tools(monkeypatch):
-    monkeypatch.delenv("FX_AGENT_TOOL_PROFILE", raising=False)
+    monkeypatch.delenv("OMNIDCC_TOOL_PROFILE", raising=False)
     assert resolve_tool_profile() == "text_only"
 
     get_server.cache_clear()
     server = get_server()
     tool_names = set(server._tool_manager._tools.keys())
-    for legacy in set(TEXT_ONLY_HIDDEN_FX_TOOLS) | set(REMOVED_LEGACY_PROJECT_TOOLS):
+    for legacy in set(TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS) | set(REMOVED_LEGACY_PROJECT_TOOLS):
         assert legacy not in tool_names
     for core in (
-        "fx_status",
-        "fx_get_production_rules",
-        "fx_record_user_rule",
-        "fx_submit_experience",
-        "fx_search_memory",
-        "fx_get_memory",
-        "fx_get_module_knowledge",
-        "fx_prepare_task_brief",
-        "fx_search_published_templates",
-        "fx_begin_task",
-        "fx_set_task_plan",
-        "fx_finish_task",
+        "omnidcc_status",
+        "omnidcc_get_production_rules",
+        "omnidcc_record_user_rule",
+        "omnidcc_submit_experience",
+        "omnidcc_search_memory",
+        "omnidcc_get_memory",
+        "omnidcc_get_module_knowledge",
+        "omnidcc_prepare_task_brief",
+        "omnidcc_search_published_templates",
+        "omnidcc_begin_task",
+        "omnidcc_set_task_plan",
+        "omnidcc_finish_task",
     ):
         assert core in tool_names
 
@@ -66,10 +66,10 @@ def test_default_tool_profile_is_text_only_and_hides_legacy_project_tools(monkey
 def test_task_gate_handlers_are_async_for_upstream_dispatch(monkeypatch):
     import inspect
 
-    monkeypatch.delenv("FX_AGENT_TOOL_PROFILE", raising=False)
+    monkeypatch.delenv("OMNIDCC_TOOL_PROFILE", raising=False)
     get_server.cache_clear()
     server = get_server()
-    for name in ("fx_begin_task", "fx_set_task_plan", "fx_finish_task"):
+    for name in ("omnidcc_begin_task", "omnidcc_set_task_plan", "omnidcc_finish_task"):
         tool = server._tool_manager._tools[name]
         assert inspect.iscoroutinefunction(tool.fn)
 
@@ -135,7 +135,7 @@ def test_text_only_experience_admission_hygiene_and_auto_guide_sync(tmp_path):
 
 @pytest.mark.asyncio
 async def test_text_only_production_task_and_learning_without_case_archive(tmp_path, monkeypatch, record_preview):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     scene = tmp_path / "demo_v01.hip"
     scene.write_text("synthetic hip", encoding="utf-8")
 
@@ -156,10 +156,10 @@ async def test_text_only_production_task_and_learning_without_case_archive(tmp_p
     )
     tid = task["task_id"]
 
-    # Brief no longer requires fx_search_effects and provides external template library hint.
-    brief = await fx_prepare_task_brief(task_id=tid, query="光丝")
+    # Brief no longer requires omnidcc_search_effects and provides external template library hint.
+    brief = await omnidcc_prepare_task_brief(task_id=tid, query="光丝")
     assert "effect_matches" not in brief
-    assert "fx_search_published_templates" in brief["template_library_hint"]
+    assert "omnidcc_search_published_templates" in brief["template_library_hint"]
 
     # Satisfy Houdini upstream guides.
     gates.observe(tid, "get_workflow_guide", {"topic": "discipline"}, {"ok": True})
@@ -196,12 +196,12 @@ async def test_text_only_production_task_and_learning_without_case_archive(tmp_p
         source_ref="用户审片确认",
         expected_revision=0,
     )
-    check_knowledge_gate(gates, tid, tool_name="fx_record_feedback", arguments={"feedback": fb_args})
+    check_knowledge_gate(gates, tid, tool_name="omnidcc_record_feedback", arguments={"feedback": fb_args})
     fb = store.record_feedback(**fb_args)
     check_knowledge_gate(
         gates,
         tid,
-        tool_name="fx_finalize_learning",
+        tool_name="omnidcc_finalize_learning",
         arguments={"feedback_id": fb["feedback_id"], "project_id": "proj_a"},
     )
     finalized = store.finalize(
@@ -220,19 +220,19 @@ async def test_text_only_production_task_and_learning_without_case_archive(tmp_p
     recalled = store.search(query="各向异性噪声", software="houdini", module="sop")
     assert recalled["items"][0]["memory_id"] == finalized["memory_id"]
 
-    # fx_status advertises text_only knowledge mode.
+    # omnidcc_status advertises text_only knowledge mode.
     get_server.cache_clear()
-    status_resp = await get_server().call_tool("fx_status", {})
+    status_resp = await get_server().call_tool("omnidcc_status", {})
     status = json.loads(status_resp[0].text)
     assert status["knowledge_mode"] == "text_only"
-    assert status["template_library_tool"] == "fx_search_published_templates"
+    assert status["template_library_tool"] == "omnidcc_search_published_templates"
 
 
 @pytest.mark.asyncio
 async def test_prepare_task_brief_small_budget_four_modules_and_content_trimming(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     store = MemoryStore(tmp_path)
     for mod in ("sop", "particles", "pyro", "materials"):
         store.submit(
@@ -262,25 +262,25 @@ async def test_prepare_task_brief_small_budget_four_modules_and_content_trimming
             modules=["sop", "particles", "pyro", "materials"],
         )
     )
-    from fx_agent.store import compact
+    from omnidcc.store import compact
 
     tid = task["task_id"]
-    brief = await fx_prepare_task_brief(task_id=tid, max_chars=2048)
+    brief = await omnidcc_prepare_task_brief(task_id=tid, max_chars=2048)
     assert len(compact(brief)) <= 2048
-    assert "fx_get_module_knowledge" in brief["deferred_reads"]
+    assert "omnidcc_get_module_knowledge" in brief["deferred_reads"]
     for mod in {"sop", "particles", "pyro", "materials"} - set(brief.get("module_knowledge", {})):
         assert f"module:{mod}" in brief["task_state"]["missing"]
 
 
 @pytest.mark.asyncio
 async def test_maya_mcp_exposes_published_template_search(tmp_path, monkeypatch):
-    from fx_agent.maya.server import build_server
+    from omnidcc.maya.server import build_server
 
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
-    monkeypatch.delenv("FX_AGENT_TOOL_PROFILE", raising=False)
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("OMNIDCC_TOOL_PROFILE", raising=False)
     server = build_server()
     names = {tool.name for tool in await server.list_tools()}
-    assert "fx_search_published_templates" in names
+    assert "omnidcc_search_published_templates" in names
     assert not (set(REMOVED_LEGACY_PROJECT_TOOLS) & names)
 
 
@@ -288,7 +288,7 @@ def test_store_v11_uses_delete_journal_mode_and_drops_legacy_tables(tmp_path):
     import sqlite3
     from contextlib import closing
 
-    from fx_agent.store import Store
+    from omnidcc.store import Store
 
     db_path = tmp_path / "memory.sqlite3"
     with closing(sqlite3.connect(db_path)) as db, db:
@@ -333,7 +333,7 @@ def test_user_rule_rejects_local_drive_and_unc_paths(tmp_path):
 
 
 def test_production_rules_have_no_legacy_archive_requirements():
-    from fx_agent.production_rules import production_rules
+    from omnidcc.production_rules import production_rules
 
     for software in ("houdini", "nuke", "maya"):
         text = json.dumps(production_rules(software), ensure_ascii=False).lower()
@@ -344,7 +344,7 @@ def test_embeddings_stdlib_http_client_parses_openai_response(monkeypatch):
     import io
     import urllib.request
 
-    from fx_agent.embeddings import embed_texts, set_embedder
+    from omnidcc.embeddings import embed_texts, set_embedder
 
     class FakeResp(io.BytesIO):
         def __enter__(self):
@@ -363,8 +363,8 @@ def test_embeddings_stdlib_http_client_parses_openai_response(monkeypatch):
             return FakeResp(body)
 
     set_embedder(None)
-    monkeypatch.setenv("FX_AGENT_EMBEDDING_URL", "http://127.0.0.1:9999/v1/embeddings")
-    monkeypatch.setenv("FX_AGENT_EMBEDDING_API_KEY", "test-key")
+    monkeypatch.setenv("OMNIDCC_EMBEDDING_URL", "http://127.0.0.1:9999/v1/embeddings")
+    monkeypatch.setenv("OMNIDCC_EMBEDDING_API_KEY", "test-key")
     monkeypatch.setattr(urllib.request, "build_opener", lambda *args: FakeOpener())
     vectors = embed_texts(["first", "second"])
     assert vectors == [[1.0, 0.0], [0.0, 1.0]]

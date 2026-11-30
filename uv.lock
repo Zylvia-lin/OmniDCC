@@ -528,43 +528,6 @@ wheels = [
 ]
 
 [[package]]
-name = "fx-agent"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "fxhoudinimcp" },
-    { name = "mcp" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "build" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-]
-nuke = [
-    { name = "nuke-mcp" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "fxhoudinimcp", specifier = "==2.25.0" },
-    { name = "mcp", specifier = ">=1.14.0,<2" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "build", specifier = ">=1.2,<2" },
-    { name = "pytest", specifier = ">=8,<9" },
-    { name = "pytest-asyncio", specifier = ">=0.24,<2" },
-    { name = "pytest-cov", specifier = ">=5,<8" },
-    { name = "ruff", specifier = ">=0.8,<1" },
-]
-nuke = [{ name = "nuke-mcp", git = "https://github.com/kleer001/nuke-mcp.git?rev=6cbed80a2f35b997263fc51c988c5bb1405657fd" }]
-
-[[package]]
 name = "fxhoudinimcp"
 version = "2.25.0"
 source = { registry = "https://pypi.org/simple" }
@@ -878,6 +841,43 @@ source = { git = "https://github.com/kleer001/nuke-mcp.git?rev=6cbed80a2f35b9972
 dependencies = [
     { name = "fastmcp" },
 ]
+
+[[package]]
+name = "omnidcc"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "fxhoudinimcp" },
+    { name = "mcp" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "build" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+]
+nuke = [
+    { name = "nuke-mcp" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fxhoudinimcp", specifier = "==2.25.0" },
+    { name = "mcp", specifier = ">=1.14.0,<2" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "build", specifier = ">=1.2,<2" },
+    { name = "pytest", specifier = ">=8,<9" },
+    { name = "pytest-asyncio", specifier = ">=0.24,<2" },
+    { name = "pytest-cov", specifier = ">=5,<8" },
+    { name = "ruff", specifier = ">=0.8,<1" },
+]
+nuke = [{ name = "nuke-mcp", git = "https://github.com/kleer001/nuke-mcp.git?rev=6cbed80a2f35b997263fc51c988c5bb1405657fd" }]
 
 [[package]]
 name = "openapi-pydantic"

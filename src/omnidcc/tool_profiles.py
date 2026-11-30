@@ -2,7 +2,7 @@
 
 import os
 
-from fx_agent.task_tools import BRIEF_TOOLS, GATE_TOOLS
+from omnidcc.task_tools import BRIEF_TOOLS, GATE_TOOLS
 
 TOOL_PROFILES = frozenset({"text_only", "production", "full"})
 
@@ -11,28 +11,28 @@ PROTECTED_TOOLS = frozenset(
     GATE_TOOLS
     | BRIEF_TOOLS
     | {
-        "fx_status",
-        "fx_check_production_path",
-        "fx_search_published_templates",
+        "omnidcc_status",
+        "omnidcc_check_production_path",
+        "omnidcc_search_published_templates",
         "get_workflow_guide",
     }
 )
 
 # Low-frequency maintenance tools hidden in the default `text_only` profile;
-# switch to FX_AGENT_TOOL_PROFILE=full when running manual repairs or Dream rollbacks.
-TEXT_ONLY_HIDDEN_FX_TOOLS = frozenset(
+# switch to OMNIDCC_TOOL_PROFILE=full when running manual repairs or Dream rollbacks.
+TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS = frozenset(
     {
-        "fx_sync_module_baselines",
-        "fx_refresh_module_guides",
-        "fx_undo_dream",
-        "fx_get_dream_runs",
+        "omnidcc_sync_module_baselines",
+        "omnidcc_refresh_module_guides",
+        "omnidcc_undo_dream",
+        "omnidcc_get_dream_runs",
     }
 )
 
 # Extra maintenance tools hidden in `production` profile to minimize schema token overhead.
-PRODUCTION_HIDDEN_FX_TOOLS = TEXT_ONLY_HIDDEN_FX_TOOLS | frozenset({"fx_dream_memory"})
+PRODUCTION_HIDDEN_OMNIDCC_TOOLS = TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS | frozenset({"omnidcc_dream_memory"})
 
-# Optional upstream Houdini sub-domain groups hideable via FX_AGENT_HOUDINI_HIDE_GROUPS.
+# Optional upstream Houdini sub-domain groups hideable via OMNIDCC_HOUDINI_HIDE_GROUPS.
 HOUDINI_TOOL_GROUPS: dict[str, frozenset[str]] = {
     "chop": frozenset(
         {
@@ -127,24 +127,24 @@ HOUDINI_TOOL_GROUPS: dict[str, frozenset[str]] = {
 
 def resolve_tool_profile(profile: str | None = None) -> str:
     raw = (
-        os.getenv("FX_AGENT_TOOL_PROFILE", "text_only") if profile is None else profile
+        os.getenv("OMNIDCC_TOOL_PROFILE", "text_only") if profile is None else profile
     ).strip().lower()
     if not raw:
         return "text_only"
     if raw not in TOOL_PROFILES:
         raise ValueError(
-            f"Unsupported FX_AGENT_TOOL_PROFILE '{raw}'; expected one of {sorted(TOOL_PROFILES)}"
+            f"Unsupported OMNIDCC_TOOL_PROFILE '{raw}'; expected one of {sorted(TOOL_PROFILES)}"
         )
     return raw
 
 
 def parse_hidden_groups(hide_groups: str | None = None) -> set[str]:
-    raw = os.getenv("FX_AGENT_HOUDINI_HIDE_GROUPS", "") if hide_groups is None else hide_groups
+    raw = os.getenv("OMNIDCC_HOUDINI_HIDE_GROUPS", "") if hide_groups is None else hide_groups
     groups = {item.strip().lower() for item in raw.split(",") if item.strip()}
     unknown = groups - set(HOUDINI_TOOL_GROUPS)
     if unknown:
         raise ValueError(
-            f"Unknown FX_AGENT_HOUDINI_HIDE_GROUPS: {sorted(unknown)}; "
+            f"Unknown OMNIDCC_HOUDINI_HIDE_GROUPS: {sorted(unknown)}; "
             f"supported: {sorted(HOUDINI_TOOL_GROUPS)}"
         )
     return groups
@@ -161,19 +161,19 @@ def apply_tool_profile(
     active_profile = resolve_tool_profile(profile)
     hidden: set[str] = set()
     if active_profile == "text_only":
-        hidden.update(TEXT_ONLY_HIDDEN_FX_TOOLS)
+        hidden.update(TEXT_ONLY_HIDDEN_OMNIDCC_TOOLS)
     elif active_profile == "production":
-        hidden.update(PRODUCTION_HIDDEN_FX_TOOLS)
+        hidden.update(PRODUCTION_HIDDEN_OMNIDCC_TOOLS)
     if software == "houdini":
         for group in parse_hidden_groups(hide_groups):
             hidden.update(HOUDINI_TOOL_GROUPS[group])
     hidden -= PROTECTED_TOOLS
 
     tools_map = getattr(mcp._tool_manager, "_tools", None)
-    stash = getattr(mcp._tool_manager, "_fx_profile_stash", None)
+    stash = getattr(mcp._tool_manager, "_omnidcc_profile_stash", None)
     if not isinstance(stash, dict):
         stash = {}
-        mcp._tool_manager._fx_profile_stash = stash
+        mcp._tool_manager._omnidcc_profile_stash = stash
     removed: list[str] = []
     if isinstance(tools_map, dict):
         # Restore previously profile-hidden tools before applying the active profile.

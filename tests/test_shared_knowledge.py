@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from fx_agent import config, shared_knowledge
-from fx_agent.learning import LearningStore
-from fx_agent.memory import MemoryStore
+from omnidcc import config, shared_knowledge
+from omnidcc.learning import LearningStore
+from omnidcc.memory import MemoryStore
 
 
 def test_first_run_loads_shared_summaries_once_and_never_imports_quotes(tmp_path):
@@ -41,9 +41,9 @@ def test_removing_a_published_summary_withdraws_it_from_shared_search(tmp_path, 
 def test_legacy_profile_cache_migrates_privately(tmp_path, monkeypatch):
     home = tmp_path / "home"
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
-    monkeypatch.delenv("FX_AGENT_DATA_ROOT", raising=False)
+    monkeypatch.delenv("OMNIDCC_DATA_ROOT", raising=False)
     monkeypatch.setattr(shared_knowledge, "CHECKOUT_DATA", tmp_path / "checkout/data")
-    legacy = home / ".fx-agent"
+    legacy = home / ".omnidcc"
     LearningStore(legacy).record_rule(
         rule_key="private", title="Private", statement="Private statement",
         user_quote="Private chat excerpt", source_ref="private chat reference", expected_revision=0,

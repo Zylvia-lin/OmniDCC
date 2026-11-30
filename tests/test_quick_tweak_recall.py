@@ -1,15 +1,15 @@
 import pytest
 
-from fx_agent.data_api import fx_prepare_task_brief
-from fx_agent.memory import MemoryStore
-from fx_agent.store import compact
-from fx_agent.task_gates import TaskGates, TaskSpec
+from omnidcc.data_api import omnidcc_prepare_task_brief
+from omnidcc.memory import MemoryStore
+from omnidcc.store import compact
+from omnidcc.task_gates import TaskGates, TaskSpec
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("max_chars", [2048, 14000])
 async def test_quick_tweak_recalls_particle_matte_experience(tmp_path, monkeypatch, max_chars):
-    monkeypatch.setenv("FX_AGENT_DATA_ROOT", str(tmp_path))
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
     lesson = MemoryStore(tmp_path).submit(
         software="houdini",
         modules=["rendering"],
@@ -29,12 +29,12 @@ async def test_quick_tweak_recalls_particle_matte_experience(tmp_path, monkeypat
         acceptance=["解释暗缝"], budget="只读", modules=["particles", "rendering"],
     ))
 
-    brief = await fx_prepare_task_brief(task["task_id"], max_chars=max_chars)
+    brief = await omnidcc_prepare_task_brief(task["task_id"], max_chars=max_chars)
     assert len(compact(brief)) <= max_chars
     details = gates.get(task["task_id"], detail=True)
-    search_receipts = [r for r in details["receipts"].values() if r["tool"] == "fx_search_memory"]
+    search_receipts = [r for r in details["receipts"].values() if r["tool"] == "omnidcc_search_memory"]
     if "memory_matches" not in brief and max_chars == 2048:
-        assert "fx_search_memory" in brief["deferred_reads"]
+        assert "omnidcc_search_memory" in brief["deferred_reads"]
         assert not search_receipts
     else:
         assert lesson["memory_id"] in {item["memory_id"] for item in brief["memory_matches"]["items"]}

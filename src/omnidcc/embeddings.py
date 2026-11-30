@@ -1,6 +1,6 @@
 """Optional lightweight local/remote embedding cache and hybrid similarity scoring.
 
-Zero required external services: when FX_AGENT_EMBEDDING_URL is unset (and no custom
+Zero required external services: when OMNIDCC_EMBEDDING_URL is unset (and no custom
 embedder is installed), every helper degrades silently to lexical-only retrieval.
 """
 
@@ -21,14 +21,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fx_agent.store import Store
+from omnidcc.store import Store
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(newurl, code, f"Redirects disabled ({msg})", headers, fp)
 
-LOG = logging.getLogger("fx_agent.embeddings")
+LOG = logging.getLogger("omnidcc.embeddings")
 
 _CUSTOM_EMBEDDER: Callable[[list[str]], list[list[float]]] | None = None
 _CUSTOM_MODEL_NAME: str = "custom"
@@ -54,11 +54,11 @@ def set_embedder(
 def embedding_model() -> str:
     if _CUSTOM_EMBEDDER is not None:
         return _CUSTOM_MODEL_NAME
-    return os.getenv("FX_AGENT_EMBEDDING_MODEL", "text-embedding-3-small").strip() or "text-embedding-3-small"
+    return os.getenv("OMNIDCC_EMBEDDING_MODEL", "text-embedding-3-small").strip() or "text-embedding-3-small"
 
 
 def embedding_enabled() -> bool:
-    return _CUSTOM_EMBEDDER is not None or bool(os.getenv("FX_AGENT_EMBEDDING_URL", "").strip())
+    return _CUSTOM_EMBEDDER is not None or bool(os.getenv("OMNIDCC_EMBEDDING_URL", "").strip())
 
 
 def _normalize(vector: list[float]) -> list[float]:
@@ -99,8 +99,8 @@ def embed_texts(texts: list[str]) -> list[list[float]] | None:
         if _CUSTOM_EMBEDDER is not None:
             raw_vectors = _CUSTOM_EMBEDDER(cleaned)
         else:
-            url = os.getenv("FX_AGENT_EMBEDDING_URL", "").strip()
-            api_key = os.getenv("FX_AGENT_EMBEDDING_API_KEY", "").strip()
+            url = os.getenv("OMNIDCC_EMBEDDING_URL", "").strip()
+            api_key = os.getenv("OMNIDCC_EMBEDDING_API_KEY", "").strip()
             headers = {"Content-Type": "application/json"}
             if api_key:
                 headers["Authorization"] = "Bearer " + api_key

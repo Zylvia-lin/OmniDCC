@@ -9,10 +9,10 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fx_agent.config import session_root
-from fx_agent.maya.protocol import encode, receive
+from omnidcc.config import session_root
+from omnidcc.maya.protocol import encode, receive
 
-SERVICE = "fx-maya-bridge"
+SERVICE = "omnidcc-maya-bridge"
 DEFAULT_PORTS = tuple(range(18770, 18790))
 
 
@@ -37,7 +37,7 @@ def validate_identity(info, port):
         or not isinstance(info.get("python_version"), str)
         or not isinstance(info.get("renderers"), dict)
     ):
-        raise ValueError("Not an FX Maya bridge or invalid session identity")
+        raise ValueError("Not an OmniDCC Maya bridge or invalid session identity")
     return {key: value for key, value in info.items() if key != "token"}
 
 
@@ -89,7 +89,7 @@ def discover(root: Path, ports=DEFAULT_PORTS):
     ordered = sorted(set(ports) | records.keys())
 
     def _check(port):
-        error = "No Maya session credentials; start or restart the FX Maya bridge"
+        error = "No Maya session credentials; start or restart the OmniDCC Maya bridge"
         for session_id, token in records.get(port, {}).items():
             try:
                 info = probe(port, token)

@@ -11,10 +11,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from fx_agent.module_guides import refresh_guides
-from fx_agent.modules import MODULE_MATCH_SQL, normalize_modules
-from fx_agent.store import Identifier, Store, compact, scope_id
-from fx_agent.task_gates import verified_production
+from omnidcc.module_guides import refresh_guides
+from omnidcc.modules import MODULE_MATCH_SQL, normalize_modules
+from omnidcc.store import Identifier, Store, compact, scope_id
+from omnidcc.task_gates import verified_production
 
 _LOCAL_ABS_PATH_RE = re.compile(
     r"(?:(?<![A-Za-z0-9_$])[A-Za-z]:[/\\]|\\\\[^\\\s]+\\[^\\\s]+|//[A-Za-z0-9_.-]+/[^\s/]+)"
@@ -50,7 +50,7 @@ class Experience(BaseModel):
         default_factory=lambda: ["unclassified"],
         min_length=1,
         max_length=4,
-        description="Functional module IDs from fx_get_module_catalog, e.g. sop, particles, pyro, flip, rbd. Classify new experience explicitly.",
+        description="Functional module IDs from omnidcc_get_module_catalog, e.g. sop, particles, pyro, flip, rbd. Classify new experience explicitly.",
     )
     shot_id: str = Field(default="", max_length=128)
     kind: Literal["preference", "workflow", "render", "lighting", "compositing", "troubleshooting"]
@@ -400,7 +400,7 @@ class MemoryStore(Store):
                             fallback_scores[row["rowid"]] = score
                             rows.append(row)
             # Optional hybrid semantic search when an embedding provider is configured.
-            from fx_agent.embeddings import embedding_enabled, semantic_scores
+            from omnidcc.embeddings import embedding_enabled, semantic_scores
 
             sem_scores: dict[str, float] = {}
             if query.strip() and embedding_enabled():
@@ -507,7 +507,7 @@ class MemoryStore(Store):
                     "knowledge_status": "reference_not_verified_success",
                     "message": "无匹配正式经验，但存在候选参考；展开后判断适用性，不自动升级为成功经验。",
                     "next_call": {
-                        "tool": "fx_search_memory",
+                        "tool": "omnidcc_search_memory",
                         "include_candidates": True,
                     },
                     "repeat_same_arguments": True,

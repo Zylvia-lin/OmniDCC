@@ -18,7 +18,7 @@ import uuid
 
 from .protocol import encode, receive, text_value
 
-SERVICE = "fx-maya-bridge"
+SERVICE = "omnidcc-maya-bridge"
 SESSION_ID = uuid.uuid4().hex
 _bridge = None
 
@@ -32,7 +32,7 @@ def identity(port):
             "maya_version": cmds.about(version=True), "python_version": sys.version,
             "scene_path": cmds.file(query=True, sceneName=True) or "",
             "renderers": renderer_status(),
-            "menu_exists": not cmds.about(batch=True) and cmds.menu("fxMayaMCPMenu", exists=True),
+            "menu_exists": not cmds.about(batch=True) and cmds.menu("omnidccMayaMCPMenu", exists=True),
             "user_pref_dir": cmds.internalVar(userPrefDir=True)}
 
 
@@ -56,9 +56,9 @@ class Bridge(object):
         self.worker_slots = threading.BoundedSemaphore(16)
         self.seen = set()
         self.token = binascii.hexlify(os.urandom(32))
-        self.allow_python = os.environ.get("FX_MAYA_ENABLE_PYTHON") == "1"
+        self.allow_python = os.environ.get("OMNIDCC_MAYA_ENABLE_PYTHON") == "1"
         self.record = os.path.join(root, "maya_sessions", SESSION_ID + ".json")
-        self.thread = threading.Thread(target=self.serve, name="fx-maya-listener")
+        self.thread = threading.Thread(target=self.serve, name="omnidcc-maya-listener")
         self.thread.daemon = True
 
     def authenticate(self, request):
@@ -183,18 +183,18 @@ def start(port=None, data_root=None):
     if threading.current_thread().name != "MainThread":
         raise RuntimeError("Start Maya bridge on the main thread")
     if _bridge is not None and _bridge.running:
-        requested = port if port is not None else os.environ.get("FX_MAYA_PORT")
+        requested = port if port is not None else os.environ.get("OMNIDCC_MAYA_PORT")
         if requested is not None and int(requested) != _bridge.port:
             raise ValueError("Maya bridge already running on port %s; stop it before changing ports" % _bridge.port)
         return identity(_bridge.port)
-    configured = os.environ.get("FX_MAYA_PORT") if port is None else port
+    configured = os.environ.get("OMNIDCC_MAYA_PORT") if port is None else port
     ports = [int(configured)] if configured is not None else range(18770, 18790)
-    root = data_root or os.environ.get("FX_AGENT_LOCAL_ROOT") or os.environ.get("FX_AGENT_DATA_ROOT") or os.path.expanduser(
-        "~/.fx-agent/cache")
+    root = data_root or os.environ.get("OMNIDCC_LOCAL_ROOT") or os.environ.get("OMNIDCC_DATA_ROOT") or os.path.expanduser(
+        "~/.omnidcc/cache")
     if isinstance(root, bytes):
         root = root.decode(sys.getfilesystemencoding() or "utf-8")
     if not os.path.isabs(root):
-        raise ValueError("FX_AGENT_DATA_ROOT must be absolute")
+        raise ValueError("OMNIDCC_DATA_ROOT must be absolute")
     candidate = None
     for candidate_port in ports:
         if not 1 <= candidate_port <= 65535 or candidate_port in (18186, 8187):
