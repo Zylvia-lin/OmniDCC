@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/Zylvia-lin/fx-agent?style=flat)](https://github.com/Zylvia-lin/fx-agent/stargazers)
 
-[核心特性](#核心特性) · [快速开始](#快速开始) · [文档导航](#文档导航) · [贡献指南](CONTRIBUTING.md) · [联系作者](#联系方式)
+[核心特性](#核心特性) · [工作链路](#工作链路) · [快速开始](#快速开始) · [文档导航](#文档导航) · [贡献指南](CONTRIBUTING.md) · [联系作者](#联系方式)
 
 ## 核心特性
 
@@ -16,6 +16,68 @@
 - **受控制作流程**：通过任务门禁锁定目标工程与会话端口，要求先核对规范与方案再执行修改，并在交付前完成结构与画面核验。
 - **轻量经验沉淀**：将个人制作规范、常用工艺与排错经验沉淀为轻量的纯文本知识，并自动整理为模块手册，便于跨项目复用。
 - **外部模板库联动（可选）**：支持直连 [FX Template](https://github.com/Zylvia-lin/FX-Template)，在对话中按关键词或标签检索现成工程与效果模板。
+
+## 工作链路
+
+整个 FX Agent 以 **MCP 宿主助手** 为规划与视觉判断核心，通过 **任务门禁、三端 DCC 桥接与纯文本经验库** 形成“需求分流 → 受控制作与审片 → 经验沉淀回流”的闭环：
+
+```mermaid
+flowchart TD
+    User["用户需求（咨询 / 检查 / 制作 / 调参）"] --> Host["MCP 宿主助手（Codex / Antigravity 等）<br/>加载 skills 工作流、审片与学习协议"]
+
+    Host --> Intent{"意图分流"}
+
+    %% 轻量路径
+    Intent -->|"FX 咨询 / 排错建议"| Consult["优先检索内部知识<br/>fx_search_memory / fx_get_memory / 模块手册"]
+    Consult --> Answer["直接输出建议（不连 DCC / 不建任务）"]
+
+    Intent -->|"只读现场检查"| Inspect["只读连接目标 DCC 会话<br/>核对工程与参数后直接回报"]
+
+    %% 受门禁制作主链路
+    Intent -->|"实际制作 / 调参 / 渲染"| Gate1
+
+    subgraph Gate["受门禁制作流程（锁定工程路径与会话端口）"]
+        Gate1["1. 只读核对与登记任务<br/>fx_status + 会话发现 → fx_begin_task<br/>（production 正式制作 / quick_tweak 局部微调）"]
+        Gate2["2. 聚合读取纯文本知识<br/>fx_prepare_task_brief（规范 / 模块手册 / 历史经验）"]
+        Gate3["3. 方案放行<br/>production 提交 fx_set_task_plan<br/>（不确定项经 fx_task_question 集中提问）"]
+        Gate1 --> Gate2 --> Gate3
+    end
+
+    Template[("可选：外部 FX Template<br/>fx_search_published_templates")] -.->|"检索现成工程/HDA 模板"| Gate2
+
+    Gate3 -->|"携带 fx_task_id 放行执行"| DCC
+
+    subgraph DCC["三端 DCC MCP 服务与本地桥接"]
+        Houdini["Houdini · fx-agent（18186）<br/>节点 / VEX / $HIP 与 File Cache 护栏 / Render View"]
+        Nuke["Nuke · fx-nuke（8187+）<br/>多会话切换 / 节点与树状布局 / Viewer 抓图 / 上游问题反馈"]
+        Maya["Maya · fx-maya（18770..18789）<br/>显式会话 / Arnold / Redshift 灯光 / HDRI / 单帧渲染"]
+    end
+
+    DCC --> Save
+
+    subgraph Verify["交付前核验与视觉审片"]
+        Save["另存迭代版本（如 v02_01）+ 结构检查<br/>verify_network / find_broken_reads"]
+        Critique["视觉审片（fx-visual-critique）<br/>多帧 / 多曝光 / 通道与光影诊断"]
+        Pass{"审片与检查通过？"}
+        Finish["fx_finish_task<br/>提交 revision 与审片结论（免归档工程）"]
+        Save --> Critique --> Pass
+        Pass -->|"未通过：按修改单继续迭代"| DCC
+        Pass -->|"通过"| Finish
+    end
+
+    %% 经验沉淀闭环
+    Finish --> Record
+    subgraph Learn["纯文本经验沉淀与回流（fx-learning）"]
+        Record["脱敏写入规范 / 经验 / 纠错反馈<br/>fx_record_user_rule / fx_submit_experience / fx_finalize_learning"]
+        Dream["定期整理去重（fx_dream_memory）"]
+        Store[("本机缓存 ~/.fx-agent/cache/<br/>SQLite + 编译模块手册 modules/global/*.md<br/>（经审阅摘要可同步至 Git）")]
+        Record --> Store
+        Dream --> Store
+    end
+
+    Store -.->|"反哺下次咨询与任务简报"| Consult
+    Store -.->|"反哺下次咨询与任务简报"| Gate2
+```
 
 ## 支持软件
 
