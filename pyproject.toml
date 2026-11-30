@@ -5,16 +5,34 @@ build-backend = "hatchling.build"
 [project]
 name = "omnidcc"
 version = "0.1.0"
-description = "Host-operated multi-DCC agent with persistent production knowledge"
+description = "Local MCP server for Houdini, Nuke, and Maya — AI VFX, lighting, and compositing workbench with persistent production knowledge"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
+keywords = [
+    "mcp",
+    "mcp-server",
+    "houdini",
+    "nuke",
+    "maya",
+    "vfx",
+    "dcc",
+    "ai-agent",
+    "claude",
+    "arnold",
+    "redshift",
+]
 dependencies = [
     "fxhoudinimcp==2.25.0",
     # The upstream SDK adapter uses private registration internals. Validate
     # the 2.x transition separately rather than changing it during integration.
     "mcp>=1.14.0,<2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Zylvia-lin/OmniDCC"
+Repository = "https://github.com/Zylvia-lin/OmniDCC"
+Issues = "https://github.com/Zylvia-lin/OmniDCC/issues"
 
 [project.scripts]
 omnidcc = "omnidcc.__main__:main"
@@ -46,6 +64,7 @@ include = [
     "/public-docs",
     "/licenses",
     "/README.md",
+    "/README.zh-CN.md",
     "/LICENSE",
     "/THIRD_PARTY_NOTICES.md",
     "/CONTRIBUTING.md",

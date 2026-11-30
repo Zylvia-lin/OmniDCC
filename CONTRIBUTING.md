@@ -1,16 +1,20 @@
-# 参与贡献
+# Contributing to OmniDCC
 
-感谢帮助完善 OmniDCC。问题反馈和功能建议请提交到 [Issues](https://github.com/Zylvia-lin/OmniDCC/issues)，提交前先查找已有讨论。
+Thank you for helping improve OmniDCC. Please submit bug reports and feature requests via [GitHub Issues](https://github.com/Zylvia-lin/OmniDCC/issues), and search existing discussions before opening a new one.
 
-## 提交问题
+## Reporting Issues
 
-请提供软件及渲染器版本、OmniDCC 版本或提交号、最小复现步骤、预期与实际结果，以及脱敏后的日志。画面问题请附允许公开的参考图和结果图。
+Please include:
+- DCC software and renderer versions (Houdini / Nuke / Maya / Arnold / Redshift)
+- OmniDCC version or commit hash
+- Minimal reproduction steps, expected vs. actual behavior, and sanitized logs
+- Publicly shareable reference and output renders for visual/look-dev issues
 
-不要上传客户工程、素材、凭据或私人制作记忆。涉及安全漏洞时请使用 [安全报告渠道](SECURITY.md)。
+Do not upload client projects, proprietary assets, credentials, or private production memories. For security vulnerabilities, please follow [SECURITY.md](SECURITY.md).
 
-## 本地开发
+## Local Development
 
-需要 Python 3.12+、Git 和 uv。在仓库根目录执行：
+Requires Python 3.12+, Git, and `uv`. Run from the repository root:
 
 ```powershell
 uv sync --frozen
@@ -18,19 +22,19 @@ uv run ruff check src tests scripts
 uv run pytest --basetemp=.tmp/pytest
 ```
 
-需要 Nuke 可选依赖时执行 `uv sync --frozen --group nuke`。软件内的现场验证需要自行安装并合法授权对应 DCC；普通单元测试不等同于真实软件或视觉验收。只对明确授权的测试工程进行写入操作。
+To include optional Nuke dependencies, run `uv sync --frozen --group nuke`. Live DCC verification requires your own legally licensed DCC installations; unit tests do not replace live software or visual verification. Only perform write operations against explicitly authorized test scenes.
 
-## 提交 Pull Request
+## Submitting a Pull Request
 
-1. 从当前主分支创建分支，围绕一个问题做最小修改。
-2. 修改行为时补充能复现问题的测试，更新相关使用说明。
-3. 在 PR 中说明触发条件、修改后的行为、验证方式和未验证范围。
-4. 提交经验前，逐条审阅 `src/omnidcc/shared_experiences.json` 的摘要，去除项目名、身份信息、路径和对话原话。SQLite、生成的模块手册、本地会话、客户工程、贴图和本机配置保留在本机。
+1. Branch off `main` and keep each PR focused on a single, minimal change.
+2. Add reproduction tests for behavioral changes and update relevant documentation.
+3. Describe the trigger conditions, updated behavior, verification performed, and any unverified scope in the PR description.
+4. Before submitting shared experiences, review every entry in `src/omnidcc/shared_experiences.json` to strip project names, identities, local paths, and raw chat transcripts. Keep SQLite databases, generated module manuals, local sessions, client scenes, textures, and local configs on your machine.
 
-## 第三方代码与许可证
+## Third-Party Code & Licenses
 
-提交的内容应由你拥有相应权利，或具有允许本次使用和分发的许可证。项目原创部分采用 [MIT](LICENSE)；第三方部分保留原许可证，不因提交到本仓库而改变授权。
+You must hold the rights to any code you submit, or ensure it carries a compatible license permitting redistribution. Original OmniDCC code is licensed under [MIT](LICENSE); third-party components retain their original licenses.
 
-引入、复制或改写第三方代码时，请同时更新 [第三方声明](THIRD_PARTY_NOTICES.md) 和必要的 [依赖清单](public-docs/依赖许可证清单.md)，记录仓库、版本或提交、原始文件、修改范围和许可证全文位置。保留原版权声明与 NOTICE。
+When introducing, copying, or adapting third-party code, update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the [dependency license inventory](public-docs/en/license-inventory.md) with the repository URL, version/commit, source files, scope of modifications, and full license text location. Preserve all original copyright headers and `NOTICE` files.
 
-仅有公开链接、Star、致谢或作者口头署名，不能替代使用授权。没有明确许可的代码、商业软件安装目录中的源码、未授权教程和素材，不应加入 PR。
+Public links, stars, acknowledgments, or informal attribution do not substitute for a valid license. Do not submit unlicensed code, source files extracted from commercial software installations, or unauthorized tutorials and assets.

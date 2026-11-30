@@ -1,5 +1,7 @@
 # OmniDCC 文档索引
 
+[English](en/README.md) | **简体中文**
+
 OmniDCC 通过 Git 共享经审阅的工艺摘要和基础规范。任务、原话摘录和运行索引留在本机缓存，特效制作场景的现成工程由 FX Template 桌面端提供。
 
 ## 核心文档

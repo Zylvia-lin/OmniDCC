@@ -1,40 +1,40 @@
-# Maya 灯光、材质与渲染审美检查表
+# Maya Lighting, Shading & Rendering Aesthetic Checklist
 
-审片目标是判断画面是否具备**立体感、空间层次、物理可信度与情绪氛围**，而不只是“把模型照亮”。查看 `render_maya_frame` 输出时逐项核对以下 6 项标准。
+The goal of lighting critique is evaluating **dimensionality, spatial depth, physical believability, and mood**—not merely confirming "the asset is lit." Check these 6 dimensions on every `render_maya_frame` output.
 
-## 一、明度主次（黑白灰层级 / Value Hierarchy）
+## 1. Value Hierarchy (Light-to-Dark Reading)
 
-- **核心测试**：在脑中把画面去色看成黑白缩略图——视线是否第一秒就落到主体上？
-- **问题信号**：前景、主体、背景亮度接近（全灰平光），或无关背景比主体更亮抢镜。
-- **修改方向**：明确最亮区与最暗区落点；压低非焦点区域照度（调整灯光衰减、加遮光板/Gobo 或利用 `set_maya_light_link` 做精细受光分离）。
+- **Core Test**: Mentally desaturate the frame to a grayscale thumbnail—does the eye land on the hero subject within one second?
+- **Warning Signs**: Foreground, hero, and background share the same mid-gray luminance (flat lighting), or an irrelevant background element outshines the hero.
+- **Fix Direction**: Anchor the brightest and darkest regions deliberately; suppress non-focal illumination via light decay, flags/gobos, or selective `set_maya_light_link`.
 
-## 二、主光 / 辅光 / 轮廓光比（Key / Fill / Rim Ratio）
+## 2. Key / Fill / Rim Light Ratio
 
-- **问题信号**：四面八方照得一样亮，物体扁平无体积；或暗面全死黑看不到结构。
-- **审片标准**：
-  - **主光（Key）**：明确单一主导方向与投影角度，塑出清晰的明暗交界线（一般偏离相机轴 30°–60°）；
-  - **辅光（Fill）**：强度明显低于主光（常见 Key:Fill 约 3:1 到 8:1，视戏剧氛围而定），仅温柔托起暗部层次，不可打平主光投影；
-  - **轮廓光（Rim / Kicker）**：在暗背景前勾出主体边缘，实现前后景分离，但避免把整个轮廓包死成均匀白边。
-- **修改方向**：用 `inspect_maya_light` 核对真实 `intensity`/`exposure`（保留 Arnold / Redshift 原生单位差异）与灯光尺寸（尺寸越大阴影越柔，越小越硬）。
+- **Warning Signs**: Even illumination from all directions leaving geometry flat, or crushed pure-black shadows with zero form readability.
+- **Criteria**:
+  - **Key**: One dominant light direction and shadow angle sculpting a clear terminator (typically 30°–60° off camera axis).
+  - **Fill**: Noticeably weaker than Key (typically 3:1 to 8:1 Key:Fill depending on drama), gently lifting shadow structure without flattening Key shadows.
+  - **Rim / Kicker**: Separates hero silhouette from a dark background without wrapping the entire outline in a uniform white sticker edge.
+- **Fix Direction**: Use `inspect_maya_light` to verify real `intensity`/`exposure` (respecting Arnold vs. Redshift native units) and light size (larger area = softer shadows, smaller = crisper).
 
-## 三、冷暖色温对比与环境协调（Color Temperature）
+## 3. Color Temperature Contrast & Environment Coherence
 
-- **问题信号**：所有灯光全是纯白 `(1,1,1)` 导致画面塑料呆板，或色偏过饱和像霓虹灯箱。
-- **审片标准**：利用克制的冷暖对比（如暖主光 + 冷环境/天光辅光，或冷月光 + 暖局部实用光）拉开空间与质感；HDRI 方向与色调须与主灯方向逻辑一致，避免“头顶冷太阳、地上暖投影”的物理矛盾。
-- **修改方向**：核对 HDRI 贴图色彩空间（线性 EXR/HDR 设为 Raw/ACEScg，严禁误套 sRGB），用色温或轻微色相偏移替代高饱和纯色灯光。
+- **Warning Signs**: Every light is pure white `(1,1,1)` producing a sterile plastic look, or oversaturated tints turning the shot into a neon box.
+- **Criteria**: Restrained warm/cool contrast (e.g., warm key + cool sky/ambient fill, or cool moonlight + warm practicals) separates planes and materials. HDRI sun direction and tint must match key light logic—no contradicting cool overhead sun with warm ground bounce.
+- **Fix Direction**: Verify HDRI colorspace (linear EXR/HDR must be Raw/ACEScg, never sRGB); use Kelvin temperature or subtle hue shifts instead of high-saturation RGB tints.
 
-## 四、接地感与接触阴影（Contact Shadow & Grounding）
+## 4. Contact Shadows & Grounding
 
-- **问题信号**：物体看似“漂浮”在地面或接触面上方，缺少底脚收黑与环境遮蔽。
-- **审片标准**：物体与承接面交界处必须有清晰的接触暗影（Contact Shadow）与微弱的反弹漫反射光色（Bounce Light）。
-- **修改方向**：检查主灯阴影开关与尺寸是否过大导致近距阴影完全糊掉；核对模型是否悬空、地面材质粗糙度与间接光照（GI）反弹次数。
+- **Warning Signs**: Assets appear to "float" above the floor or contact surface, lacking dark contact occlusion.
+- **Criteria**: Clear dark contact shadows and subtle reflected bounce color right where objects meet supporting surfaces.
+- **Fix Direction**: Check Key light shadow flags and whether oversized lights are washing out tight contact shadows; verify geometry placement, ground roughness, and GI bounce depth.
 
-## 五、高光与材质粗糙度变化（Specularity & Roughness Breakup）
+## 5. Specularity & Roughness Breakup
 
-- **问题信号**：全场景像同一种半哑光塑料或湿油漆，高光生硬均匀。
-- **审片标准**：不同材质应体现清晰的粗糙度对比（金属锐利高光 vs 织物/石材柔和漫反射）；高光边缘应有柔和衰减与细节打断，不出现大面积刺眼死白。
+- **Warning Signs**: Every surface reads like uniform semi-matte plastic or wet paint with harsh, unbroken highlights.
+- **Criteria**: Clear roughness contrast across materials (crisp metallic specular vs. soft fabric/stone diffuse); highlights roll off smoothly with micro-breakup instead of clipping into flat white slabs.
 
-## 六、采样噪点与渲染洁净度（Sampling & Fireflies）
+## 6. Sampling Noise & Fireflies
 
-- **区分阶段**：草稿布光阶段允许低采样噪点，但必须能看清光比、投影方向与色彩关系；最终验收帧需核对暗部漫反射噪点、透明/次表面区域噪点以及孤立高亮噪点（Fireflies）。
-- **修改方向**：明确报告噪点所在通道/区域（直接高光 vs 间接 GI vs 体积），避免盲目把全局采样拉爆导致渲染超时。
+- **Stage Awareness**: Draft lighting permits low-sample noise as long as ratios, shadow directions, and color relationships read clearly. Final frames must be checked for shadow diffuse noise, transmission/SSS noise, and isolated bright fireflies.
+- **Fix Direction**: Identify the exact noisy component (direct specular vs. indirect GI vs. volume) instead of blindly maxing global AA samples and causing render timeouts.

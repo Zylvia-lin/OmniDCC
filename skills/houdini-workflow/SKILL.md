@@ -1,67 +1,67 @@
 ---
 name: houdini-workflow
-description: Houdini 特效咨询、排错、工程检查与制作。优先查 OmniDCC 内部知识库，再按用户意图决定是否连接 Houdini。适用于只问原因或方案、无需操作工程的场景。
+description: Houdini FX consulting, troubleshooting, scene inspection, and gated production via OmniDCC MCP. Queries internal OmniDCC knowledge first, then connects to local Houdini only when needed.
 ---
 
-# Houdini FX 制作工作流
+# Houdini FX Production Workflow
 
-由当前宿主助手规划和判断，调用 OmniDCC 提供的 Houdini 工具。全程使用中文沟通。
+The host agent plans, reasons, and drives Houdini through OmniDCC MCP tools. Respond in the user's language.
 
-> **架构分工**：制作记录与派生手册写入本机缓存，Git 共享经审阅的通用经验摘要和基础规范。需要现成工程模板时，调用 `omnidcc_search_published_templates` 检索外部特效模板库。
+> **Architecture Split**: Production records and auto-compiled manuals are stored in the local cache, while Git tracks reviewed general craft summaries and baseline rules. When reusable scene assets are needed, call `omnidcc_search_published_templates` to search the external FX Template library.
 
-## 先判断用户需要什么
+## Determine User Intent First
 
-- **一般问答**：无需 FX 项目经验或当前工程信息时，直接回答。
-- **FX 咨询或排错建议**：先实际调用 `omnidcc_search_memory(software="houdini", module=实际模块, query=症状或技术词)`。用 `omnidcc_get_memory` 读取适用命中的方法、条件和证据。若原句召回不准，换用节点、参数或症状短词再查，必要时读取 `omnidcc_get_module_knowledge`。用户只要建议时，只走这条知识路径，无需连接 Houdini 或登记任务。
-- **现场查看**：只有用户要求查看当前工程或核对现场参数时，才用 Houdini 工具读取相应会话。只读检查完成后直接回报。用户要求修改、保存或渲染时，进入下方制作门禁。
+- **General Q&A**: Answer directly if no FX production memory or live scene context is needed.
+- **FX Consulting or Troubleshooting**: First call `omnidcc_search_memory(software="houdini", module=<module>, query=<symptom_or_term>)`. Use `omnidcc_get_memory` to inspect applicable methods, conditions, and evidence. If the first query misses, retry with concise node, parameter, or symptom keywords, and call `omnidcc_get_module_knowledge` as needed. When the user only wants advice, stay on this knowledge-only path without connecting to Houdini or opening a task.
+- **Read-Only Scene Inspection**: Connect to the target Houdini session only when the user asks to inspect the current scene or verify live parameters. Report findings directly after read-only checks. Enter the production gate below only when modifying, saving, or rendering.
 
-**适用的内部经验优先级高于任何外部搜索结果。** 先完成内部查证，仍缺必要信息或用户明确要求核对官方资料时，才用外部资料补充。来源有冲突时说明适用条件和差异。知识工具不可用时如实说明，仅给通用或有条件的建议。需要现成工程资产时使用模板工具。
+**Applicable internal production memory takes priority over external search results.** Complete internal lookup first; consult external docs only if essential details are still missing or the user explicitly requests official documentation. State applicability conditions and differences if sources conflict. If knowledge tools are unavailable, say so transparently and give conditional advice. Use template tools when ready-made scene assets are needed.
 
-用户调用本技能委托实际制作或处理镜头时，该委托已授权在目标范围内执行必要的常规操作，包括修复已定位的上游故障、另存工程迭代版，以及重提受影响的渲染层。按下方任务门禁执行并验证，直接推进，无需为这些操作再次确认，也不要把已获授权的操作登记为待答问题。用户明确限定只读、咨询或操作范围时，以该限制为准。涉及扩大任务范围、覆盖源工程或其他不可逆操作时，先取得明确授权。
+When the user invokes this skill to execute production work on a shot, that request authorizes routine in-scope actions—including fixing identified upstream issues, saving an iterative scene version, and re-submitting affected render layers. Proceed directly under the task gate below without asking for redundant confirmation or logging authorized steps as open questions. Respect explicit user restrictions (read-only, advice-only, or limited scope). Always obtain explicit approval before expanding scope, overwriting source scenes, or performing irreversible actions.
 
-## 任务门禁顺序
+## Task Gate Sequence
 
-> 参数名区分：任务管理工具（`omnidcc_begin_task` / `omnidcc_get_task` / `omnidcc_update_task` / `omnidcc_set_task_plan` / `omnidcc_task_question` / `omnidcc_finish_task`）使用 `task_id`；受门禁的读写、验证与渲染工具使用 `omnidcc_task_id`。
+> Parameter naming: Task management tools (`omnidcc_begin_task`, `omnidcc_get_task`, `omnidcc_update_task`, `omnidcc_set_task_plan`, `omnidcc_task_question`, `omnidcc_finish_task`) take `task_id`; gated read/write, verification, and render tools take `omnidcc_task_id`.
 
-1. **只读核对与登记任务（`omnidcc_begin_task`）**
-   - 明确目标外观、运动、输入/参考、验收标准与预算；只读核对 `omnidcc_status`、真实会话/工程（多会话不猜目标）与 `omnidcc_get_module_catalog`。
-   - 由助手按工作内容选模块，例如 SOP 属性处理 `sop`、VOP 节点编程 `vop`、DOP 求解 `dop`、粒子 `particles`、烟火 `pyro`。总结时按每条方法重新核对分类。
-   - 调用 `omnidcc_begin_task(spec)` 登记：`software="houdini"`、`project_id`、`shot_id`、真实 `scene_path`、`endpoint`（`127.0.0.1:实际端口`）、`goal`、`acceptance`、`budget`、`modules` 及 `input_paths`：
-     - **正式制作 / 新建系统**：`kind="production"`；
-     - **同场景局部调参 / 排查**：`kind="quick_tweak"`（保留端口锁、场景路径锁与 `$HIP`/File Cache 护栏，禁重型构建且上限 15 次编辑；需扩展时用 `omnidcc_update_task` 升级 `production`）。
+1. **Read-Only Verification & Task Registration (`omnidcc_begin_task`)**
+   - Clarify target look, motion, inputs/references, acceptance criteria, and budget; inspect `omnidcc_status`, live session/scene (never guess across multiple sessions), and `omnidcc_get_module_catalog` read-only.
+   - Select modules matching the work (e.g., `sop` for SOP attributes, `vop` for VOPs, `dop` for DOP solvers, `particles`, `pyro`). Re-verify module classification per method during wrap-up.
+   - Call `omnidcc_begin_task(spec)` with `software="houdini"`, `project_id`, `shot_id`, real `scene_path`, `endpoint` (`127.0.0.1:<port>`), `goal`, `acceptance`, `budget`, `modules`, and `input_paths`:
+     - **Full production / new setups**: `kind="production"`.
+     - **Local parameter tweaks / debugging in the same scene**: `kind="quick_tweak"` (keeps port lock, scene path lock, and `$HIP`/File Cache guardrails; blocks heavy builds; capped at 15 edits; upgrade to `production` via `omnidcc_update_task` if scope grows).
 
-2. **收集知识与检索模板（优先 `omnidcc_prepare_task_brief`）**
-   - **优先调用 `omnidcc_prepare_task_brief(task_id=...)`**：一次聚合读取 `production_rules`（自动展开 `detail_required`）、`context`、所选模块的模块手册 `module_knowledge`、`memory_matches`（含 `reference_hint` 自动补查），以及 Houdini 必需的 `get_workflow_guide("discipline")` 和模块上游指南，并记录已返回的门禁凭据。根据 `deferred_reads`、`task_state.missing` 和 `next_offset` 补读。
-   - 需要展开全文时携带同一 `omnidcc_task_id` 调用 `omnidcc_get_memory` / `omnidcc_get_user_rule`。
-   - 仅在特效制作需要复用现成特效工程时，调用 `omnidcc_search_published_templates` 检索外部特效模板库。
+2. **Gather Knowledge & Search Templates (Prefer `omnidcc_prepare_task_brief`)**
+   - **Call `omnidcc_prepare_task_brief(task_id=...)` first**: fetches `production_rules` (auto-expanding `detail_required`), `context`, selected `module_knowledge`, `memory_matches` (with automatic `reference_hint` follow-up), plus Houdini's required `get_workflow_guide("discipline")` and module upstream guides in one call while recording gate credentials. Follow up on any `deferred_reads`, `task_state.missing`, and `next_offset`.
+   - Pass the same `omnidcc_task_id` to `omnidcc_get_memory` / `omnidcc_get_user_rule` when full entries are needed.
+   - Call `omnidcc_search_published_templates` only when FX production can reuse an existing template scene or HDA.
 
-3. **保存制作方案（`production` 必做：`omnidcc_set_task_plan`）**
-   - `quick_tweak` 读完简报后即可局部调整；`production` 须提交 `method`、`applies_when`、`changes`、实际读过的 `selected_sources`（`memory:` IDs）及对应的 `source_adaptations`（无适用记录写清真实 `no_match_reason`）。
-   - `missing` 非空、存在未解问题或未放行时，只能继续只读调查或登记问题，禁止修改工程、缓存、渲染和保存。
+3. **Save Production Plan (Required for `production`: `omnidcc_set_task_plan`)**
+   - `quick_tweak` unlocks local edits once the brief is read; `production` requires `method`, `applies_when`, `changes`, actually read `selected_sources` (`memory:` IDs), and corresponding `source_adaptations` (or a genuine `no_match_reason` if none apply).
+   - While `missing` is non-empty, open questions remain, or the gate is locked, only read-only inspection or logging questions is allowed—no scene edits, caching, rendering, or saving.
 
-4. **受门禁制作与变更维护**
-   - 放行后携带同一 `omnidcc_task_id` 执行节点修改、参数、缓存、渲染与保存；批量操作复用同一任务的有效证据。
-   - 优先专用工具与原生节点，不用任意 Python、shell 或其他 MCP 绕过门禁。
-   - 需求、输入、工程路径、端口或 FPS 变化时，先 `omnidcc_update_task`（带当前 `revision`），补读受影响证据并更新方案；另存新工程先更新 `scene_path` 再保存。
-   - 查证后仍不理解时，调用 `omnidcc_task_question` 登记具体问题并在对话中向用户提问，仅用真实答复解除。
+4. **Gated Execution & Change Maintenance**
+   - Once unlocked, pass the same `omnidcc_task_id` to node edits, parameter updates, caches, renders, and saves; batch operations reuse the active task's credentials.
+   - Prefer dedicated tools and native nodes; never bypass the gate with arbitrary Python, shell commands, or external MCP tools.
+   - If requirements, inputs, `scene_path`, port, or FPS change, call `omnidcc_update_task` (with current `revision`) first, refresh affected evidence, and update the plan; update `scene_path` before saving to a new file.
+   - If ambiguities remain after investigation, call `omnidcc_task_question` to log concrete questions, ask the user in chat, and resolve only with genuine answers.
 
-5. **验证、视觉审片与完成（`omnidcc_finish_task`，免工程归档）**
-   - 修改后携带 `omnidcc_task_id` 执行 `verify_network`；保存真实 HIP；使用同一 `omnidcc_task_id` 获取并实际查看当前截图或 Render View 预览，动态效果检查多个时间点，**并按配套 `omnidcc-visual-critique`（及其 `references/houdini_fx_critique.md`）做结构化审片**（大中小尺度、剪影、密度梯度与动态节奏）。
-   - **无需归档工程或预览到 `data/`**；直接调用 `omnidcc_finish_task` 提交当前 `revision` 和真实 `verification_note`（须包含审片观察结论，`case_id` 留空）。`omnidcc_save_checkpoint` 仅用于记录阶段进度，不替代保存。
+5. **Verification, Visual Critique & Sign-Off (`omnidcc_finish_task`, No Scene Archiving)**
+   - Run `verify_network` with `omnidcc_task_id`; save the live `.hip` file; capture and inspect current viewport screenshots or Render View outputs with the same `omnidcc_task_id`. Check multiple frames for dynamic FX, and **run a structured critique following `omnidcc-visual-critique` (and `references/houdini_fx_critique.md`)** covering macro/meso/micro scale, silhouette, density gradients, and motion pacing.
+   - **Do not archive scenes or previews into `data/`**; call `omnidcc_finish_task` with the current `revision` and a real `verification_note` (including critique findings; leave `case_id` empty). `omnidcc_save_checkpoint` only records milestone progress and does not replace saving.
 
-6. **经验回写（配套 `omnidcc-learning`）**
-   - 用户提出长期要求 → 及时 `omnidcc_record_user_rule`；
-   - 排错解决或提炼出跨项目通用工艺 → 调用 `omnidcc_submit_experience` 写入脱敏后的通用经验（无盘符路径、无单镜头死参数、不存工程）；
-   - 用户明确认可且已完成 `omnidcc_finish_task` 后，如提炼出新的通用方法，再携带同一 `omnidcc_task_id` 提交 `accepted` 反馈与 `omnidcc_finalize_learning`，自动更新本机模块手册。
+6. **Knowledge Write-Back (with `omnidcc-learning`)**
+   - Long-term user conventions → call `omnidcc_record_user_rule` promptly.
+   - Resolved troubleshooting or reusable cross-project recipes → call `omnidcc_submit_experience` with sanitized general knowledge (no absolute drive paths, no one-off shot magic numbers, no scene files).
+   - After user acceptance and `omnidcc_finish_task`, if new general methods were distilled, submit `accepted` feedback and `omnidcc_finalize_learning` with the same `omnidcc_task_id` to refresh local module manuals.
 
-## Houdini 制作与路径规范
+## Houdini Production & Path Rules
 
-- **路径与缓存**：所有外部文件读取使用 `$HIP/...`；外部素材先复制到当前工程目录再引用。File Cache 统一 `$HIP/geo/$OS/$OS.$F4.bgeo.sc`（Explicit/file 模式，不改派生 `sopoutput`）。预检路径可用 `omnidcc_check_production_path`。
-- **版本号与命名**：保留用户原有主版本号，助手修改另存追加两位迭代序号（如 `v02_01.hip`）；一般保留默认节点名，主要对 File Cache、渲染输出等使用 `$OS` 的必要节点按用途命名。
-- **造型可编辑**：核心造型与渐变参数暴露为命名参数与可编辑 Ramp/曲线，禁止硬编码定型；优先 VEX 精简网络。
-- **Render View 交互预览**：使用受门禁的 `omnidcc_render_view_start` / `status` / `save` / `stop`（携带 `omnidcc_task_id`），并实际查看保存出的图像文件。
-- **尺度与迭代原则**：先低成本验证大轮廓、运动、连续性与主次，再加细节与采样；用户要求停止时立即停止。
+- **Paths & Caching**: Reference external files with `$HIP/...`; copy external assets into the project directory first. Standardize File Cache paths to `$HIP/geo/$OS/$OS.$F4.bgeo.sc` (Explicit/file mode, do not override derived `sopoutput`). Pre-check paths with `omnidcc_check_production_path`.
+- **Versioning & Naming**: Preserve the user's major version and append a two-digit iteration suffix when saving (e.g., `v02_01.hip`). Keep default node names generally, naming nodes meaningfully where `$OS` matters (such as File Cache and render outputs).
+- **Editable Controls**: Expose core shape and falloff controls as named parameters and editable Ramps/curves rather than hard-coding values; prefer VEX to keep graphs clean.
+- **Render View Preview**: Use gated `omnidcc_render_view_start` / `status` / `save` / `stop` (with `omnidcc_task_id`) and inspect the saved image file.
+- **Coarse-to-Fine Iteration**: Validate macro silhouette, motion, continuity, and hierarchy at low cost before adding detail and samples; stop immediately when the user asks to stop.
 
-## 阶段汇报要求
+## Milestone Reporting
 
-每次阶段汇报列出：`task_id`/`revision`、已读规范/模块/来源 ID、方案放行状态、工程保存与网络/视觉验证证据、规范/经验写入结果及未完成项；未执行项如实写“未执行/待处理”及原因。
+Each milestone report must list: `task_id` / `revision`, rules/modules/source IDs read, plan approval state, scene save and network/visual verification evidence, rule/experience write results, and remaining items (explicitly stating `"Not executed / Pending"` and the reason for anything skipped).

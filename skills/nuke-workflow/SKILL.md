@@ -1,51 +1,51 @@
 ---
 name: nuke-workflow
-description: Nuke 合成咨询、排错、现场检查与制作。优先查询 OmniDCC 内部合成经验，按需读取 Nuke 会话，支持视觉审片和上游渲染问题反馈。
+description: Nuke compositing consultation, troubleshooting, live script inspection, and gated production via OmniDCC MCP. Queries internal compositing knowledge first, supports multi-frame visual critique, and tracks upstream render issues.
 ---
 
-# Nuke 合成与经验学习
+# Nuke Compositing & Knowledge Workflow
 
-当前宿主助手负责规划、制作与判断；`omnidcc-nuke` 是操作工具，不另起独立决策模型。全程使用中文，不提供任意 Python 执行工具。
+The host agent owns planning, execution, and judgment; `omnidcc-nuke` provides deterministic Nuke tools without a separate decision model. Respond in the user's language. Arbitrary Python execution is intentionally not exposed.
 
-> **架构分工**：`omnidcc/data` 仅保存**通用规范与合成经验**，不保存 `.nk`、EXR 序列或截图归档。
+> **Architecture Split**: `omnidcc/data` stores only **reusable rules and compositing knowledge**—never `.nk` scripts, EXR sequences, or screenshot archives.
 
-Nuke 咨询先通过 `omnidcc` 调用 `omnidcc_search_memory(software="nuke")`，再用 `omnidcc_get_memory` 读适用经验或用 `omnidcc_get_module_knowledge` 补读手册。适用的内部经验优先于任何外部搜索结果。一般问答直接回答。只问原因或做法时只查知识，用户要求看当前工程时才读取 Nuke 会话，实际制作进入下方门禁。
+For Nuke consulting, call `omnidcc_search_memory(software="nuke")` first, then inspect applicable entries with `omnidcc_get_memory` or manuals with `omnidcc_get_module_knowledge`. Applicable internal memory takes priority over external search results. Answer general Q&A directly. Stay on the knowledge-only path for advice-only requests; inspect live Nuke sessions only when asked to check the current script, and enter the gate below for edits.
 
-## 任务门禁顺序
+## Task Gate Sequence
 
-> 参数名区分：任务管理工具使用 `task_id`；受门禁的读取、修改、校验、保存与渲染工具使用 `omnidcc_task_id`。
+> Parameter naming: Task management tools take `task_id`; gated read, edit, verification, save, and render tools take `omnidcc_task_id`.
 
-1. **只读核对与建任务**：明确目标画面、动态、素材/参考、验收和预算；只读调用 `omnidcc_status`、`list_nuke_sessions` / `get_nuke_connection_status`、`get_script_info`、`omnidcc_get_module_catalog(software="nuke")`，再用 `omnidcc_begin_task` 登记 `software="nuke"`、真实 `scene_path`、`endpoint`、`modules` 与 `input_paths`（正式合成用 `kind="production"`；局部调色/参数微调用 `kind="quick_tweak"`，保留端口与场景锁，上限 15 次编辑，可随时 `omnidcc_update_task` 升级 `production`）。
-   - 由助手按操作选择模块。重打光用 `lighting`，AOV 或通道分层用 `layers`，调色用 `color`。总结时只写到该条方法对应的手册。
-2. **收集证据（优先 `omnidcc_prepare_task_brief`）**：
-   - 调用 `omnidcc_prepare_task_brief(task_id=...)` 一次聚合读取 `production_rules(software="nuke")`（软件专属规范，切勿把 Houdini `$HIP` 写进 Nuke 旋钮）、`context`、模块手册与历史合成经验，并记录已返回的门禁凭据；根据 `deferred_reads`、`task_state.missing` 和 `next_offset` 补读。需要展开全文时再携带 `omnidcc_task_id` 调用 `omnidcc_get_memory` / `omnidcc_get_user_rule`。
-3. **保存方案（`production` 必做：`omnidcc_set_task_plan`）**：`quick_tweak` 读完简报后即可局部微调；`production` 填写 `method`、`applies_when`、`changes`、实际读过的 `selected_sources`（`memory:` IDs）及逐来源 `source_adaptations`，或真实 `no_match_reason`。
-4. **受门禁制作**：节点修改、批量操作、保存与渲染均携带同一 `omnidcc_task_id`。输入、目标 NK、帧段、FPS、格式或色彩管理变化时，先 `omnidcc_update_task` 再重查证据并更新方案。只读调查无需放行。
-5. **验收、视觉审片与完成（免工程归档）**：
-   - 实际调用 `save_script`（按既有用户授权填写 `confirm`；保留用户主版本号并追加两位迭代序号如 `v02_01.nk`）。
-   - 携带 `omnidcc_task_id` 执行 `find_broken_reads`，并**按配套 `omnidcc-visual-critique`（及其 `references/nuke_comp_critique.md`）做多帧合成诊断审片**：检查前中后三帧与短暂峰值帧，用 `set_nuke_viewer_state` 切帧，携带同一 `omnidcc_task_id` 调用 `capture_nuke_viewer`，实际查看并核对默认曝光、黑场、高光滚降、Alpha/RGB 边缘与颗粒，审完复位 Viewer（默认单 A，不改动用户 B 参考）。
-   - **无需归档 `.nk` 或预览到 `data/`**；直接在 `omnidcc-nuke` 调用 `omnidcc_finish_task` 提交当前 `revision` 和包含审片结论的真实 `verification_note`（`case_id` 留空）。
-   - 仅当用户确认且提炼出新的跨项目通用经验时，按 `omnidcc-learning` 提交 `accepted` 反馈与 `omnidcc_finalize_learning` 或 `omnidcc_submit_experience`（脱敏去除盘符路径与单镜头数值）。
-6. **疑问处理**：查证后仍不明确处用 `omnidcc_task_question` 登记并向用户集中发问，仅用真实答复解除。重启或续作须重新核对现场并更新任务。
+1. **Read-Only Check & Register Task**: Clarify target look, motion, plates/references, acceptance criteria, and budget. Call `omnidcc_status`, `list_nuke_sessions` / `get_nuke_connection_status`, `get_script_info`, and `omnidcc_get_module_catalog(software="nuke")` read-only, then register via `omnidcc_begin_task` with `software="nuke"`, real `scene_path`, `endpoint`, `modules`, and `input_paths` (`kind="production"` for full comp builds; `kind="quick_tweak"` for local grade/knob tweaks—keeps port & script locks, max 15 edits, upgradeable to `production` via `omnidcc_update_task`).
+   - Select modules by work type (`lighting` for relighting, `layers` for AOVs/channels, `color` for grading). Write wrap-up notes only to the matching module manual.
+2. **Collect Evidence (Prefer `omnidcc_prepare_task_brief`)**:
+   - Call `omnidcc_prepare_task_brief(task_id=...)` to fetch `production_rules(software="nuke")` (software-specific rules—never write Houdini `$HIP` expressions into Nuke knobs), `context`, module manuals, and compositing memory in one call while recording gate credentials. Follow up on `deferred_reads`, `task_state.missing`, and `next_offset`. Pass `omnidcc_task_id` to `omnidcc_get_memory` / `omnidcc_get_user_rule` when full entries are needed.
+3. **Save Plan (Required for `production`: `omnidcc_set_task_plan`)**: `quick_tweak` unlocks local edits after reading the brief; `production` requires `method`, `applies_when`, `changes`, actually read `selected_sources` (`memory:` IDs), per-source `source_adaptations`, or a real `no_match_reason`.
+4. **Gated Execution**: Pass the same `omnidcc_task_id` to node edits, batch updates, saves, and renders. If inputs, target `.nk`, frame range, FPS, format, or color management change, call `omnidcc_update_task`, re-check evidence, and update the plan. Read-only inspection requires no gate.
+5. **Verification, Visual Critique & Sign-Off (No Script Archiving)**:
+   - Call `save_script` (passing `confirm` per existing user authorization; preserve the major version and append a two-digit iteration suffix such as `v02_01.nk`).
+   - Run `find_broken_reads` with `omnidcc_task_id`, then **run multi-frame compositing diagnostics following `omnidcc-visual-critique` (and `references/nuke_comp_critique.md`)**: inspect start/mid/end frames plus transient peak frames, switch frames via `set_nuke_viewer_state`, capture via `capture_nuke_viewer` with the same `omnidcc_task_id`, inspect default exposure, black levels, highlight roll-off, Alpha/RGB edges, and grain, and reset the Viewer afterward (single A input, preserving the user's B reference).
+   - **Do not archive `.nk` scripts or previews into `data/`**; call `omnidcc_finish_task` on `omnidcc-nuke` with the current `revision` and a real `verification_note` including critique findings (`case_id` left empty).
+   - Only when the user approves and new reusable cross-project lessons were distilled, submit `accepted` feedback and `omnidcc_finalize_learning` or `omnidcc_submit_experience` via `omnidcc-learning` (stripped of drive paths and one-off shot values).
+6. **Open Questions**: Log unresolved ambiguities via `omnidcc_task_question` and ask the user in a consolidated prompt; resolve only with real answers. Always re-verify live state and update the task after restarts or resumes.
 
-## Nuke 连接与专用工具
+## Nuke Connection & Tools
 
-1. **多会话连接（只读，不需任务放行）**：
-   - 调用 `list_nuke_sessions` 获取各实例的 PID、端口、`session_id` 与工程路径，再完整传入 `connect_nuke(port, pid, session_id, expected_script)`。默认基准端口 `8187`，不自动猜选其他窗口。
-   - 无自动启动工具；无可用会话时请提示用户启动 Nuke 11.0 或更新版本并打开目标工程后再连接。
-   - 桥接更新后可用 `reload_nuke_tools` 热重载 Nuke 端自定义工具模块。
-2. **只读核查与节点图工具**：
-   - 核查节点与素材：`get_script_info`、`get_node_info`、`find_nodes_by_type`、`find_broken_reads`、`get_selected_nodes`。
-   - 节点构建与编辑：`create_node`、`duplicate_nuke_node`、`modify_node`、`connect_nodes`、`delete_node`、`position_node`、`batch_set_knob`、`batch_reconnect`、`import_nuke_toolset`，以及常用构建 `setup_keyer` / `setup_despill` / `setup_basic_comp` / `setup_grade_chain` / `setup_light_wrap` / `setup_edge_blur` / `setup_write_node`。
-   - 规范约束：封装节点（如 `L_RealGlow`）只调暴露参数不展开内部；扭曲等优先蓝宝石 Sapphire 节点；保留默认节点名，不逐节点写注释，大 Backdrop 用中文标题；仅整理用户指定的效果块，保持中央垂直总线、背景置顶、左右错层完整效果块 Read 置顶向下汇合。
-3. **Viewer 控制与视觉检查**：
-   - 使用 `get_nuke_viewer_state`、`set_nuke_viewer_state`、`connect_nuke_viewer`、`fit_nuke_viewer`、`capture_nuke_viewer` 检查画面，不干扰用户桌面鼠标键盘。
-4. **进度与学习**：
-   - 阶段进度使用 `omnidcc_save_checkpoint(..., software="nuke")`，不替代 `save_script`。
-   - 反馈、经验与规则均明确 `software="nuke"` 与对应模块 ID，全部以脱敏形式沉淀。
+1. **Multi-Session Connection (Read-Only, No Gate Required)**:
+   - Call `list_nuke_sessions` for PID, port, `session_id`, and script path, then pass all fields to `connect_nuke(port, pid, session_id, expected_script)`. Default base port is `8187`; never guess across windows.
+   - No auto-launch tool is provided; if no session is available, ask the user to launch Nuke 11.0+ and open the target script first.
+   - After bridge updates, call `reload_nuke_tools` to hot-reload Nuke-side custom tool modules.
+2. **Read-Only Inspection & Node Graph Tools**:
+   - Inspection: `get_script_info`, `get_node_info`, `find_nodes_by_type`, `find_broken_reads`, `get_selected_nodes`.
+   - Graph editing: `create_node`, `duplicate_nuke_node`, `modify_node`, `connect_nodes`, `delete_node`, `position_node`, `batch_set_knob`, `batch_reconnect`, `import_nuke_toolset`, plus helpers `setup_keyer`, `setup_despill`, `setup_basic_comp`, `setup_grade_chain`, `setup_light_wrap`, `setup_edge_blur`, `setup_write_node`.
+   - Graph conventions: For encapsulated gizmos/groups (e.g., `L_RealGlow`), adjust exposed knobs only without expanding internals; prefer Sapphire nodes for distortion where available; keep default node names and avoid per-node labels; use clear titles on major Backdrops; only reorganize effect blocks specified by the user while maintaining a central vertical B-pipe spine, BG on top, and staggered left/right effect branches merging downward from their Read nodes.
+3. **Viewer Control & Visual Inspection**:
+   - Use `get_nuke_viewer_state`, `set_nuke_viewer_state`, `connect_nuke_viewer`, `fit_nuke_viewer`, and `capture_nuke_viewer` without interfering with desktop mouse/keyboard input.
+4. **Progress & Learning**:
+   - Use `omnidcc_save_checkpoint(..., software="nuke")` for milestone tracking (does not replace `save_script`).
+   - Always specify `software="nuke"` and the target module ID for sanitized rules, feedback, and experiences.
 
-## 发现上游渲染素材问题
+## Upstream Render Issue Reporting
 
-1. 先排除 Read 配置、代理、色彩空间/预乘等合成端原因；确有证据指向源渲染时调用 `omnidcc_report_render_issue` 记录项目、镜头、素材路径、帧段、预期与实际表现及检查证据。
-2. 切回 Houdini 核对真实工程与渲染设置，用 `omnidcc_update_render_issue(actor="houdini")` 标记 `investigating`，修复后标记 `awaiting_nuke_review`。
-3. 回到 Nuke 重读并验证新素材：通过后以 `actor="nuke"` 标记 `closed`，仍有问题则改回 `open`。问题单仅记录核查证据，不在 `data/` 拷贝工程或序列。
+1. First rule out comp-side issues (Read config, proxy mode, colorspace/premult). When evidence points to source renders, call `omnidcc_report_render_issue` with project, shot, footage path, frame range, expected vs. actual appearance, and inspection evidence.
+2. Switch to Houdini to inspect the live scene and render settings, mark `investigating` via `omnidcc_update_render_issue(actor="houdini")`, and mark `awaiting_nuke_review` once fixed.
+3. Back in Nuke, reload and verify the new renders: mark `closed` with `actor="nuke"` if resolved, or revert to `open` if issues persist. Issue records store diagnostic evidence only—never copy scenes or sequences into `data/`.

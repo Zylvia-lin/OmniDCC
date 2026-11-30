@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "omnidcc",
   "version": "0.1.0",
-  "description": "面向 Houdini / Nuke / Maya 等多款 DCC 软件的本地 MCP 制作工作台，沉淀可复用经验并支持跨软件协同。",
+  "description": "Local MCP server and AI production workbench for Houdini, Nuke, and Maya, with gated VFX workflows, visual critique, and persistent production knowledge.",
   "author": {"name": "Zylvia-lin"},
   "repository": "https://github.com/Zylvia-lin/OmniDCC"
 }

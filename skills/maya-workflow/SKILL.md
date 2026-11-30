@@ -1,46 +1,46 @@
 ---
 name: maya-workflow
-description: Maya Arnold/Redshift 灯光与渲染咨询、排错和制作。优先查询 OmniDCC 内部经验，按需读取 Maya 会话。
+description: Maya Arnold and Redshift lighting, look-dev, and single-frame rendering consultation, troubleshooting, and gated production via OmniDCC MCP. Queries internal OmniDCC knowledge first and inspects live Maya sessions on demand.
 ---
 
-# Maya 灯光与渲染
+# Maya Lighting & Rendering Workflow
 
-这是独立的 Maya 工作流入口，直接调用 `omnidcc-maya` 的制作、知识与任务工具。全程使用中文沟通，与 Houdini/Nuke 共用 `OMNIDCC_DATA_ROOT`，不保存 `.ma`/`.mb`、贴图或渲染图到 `data/`。
+Standalone Maya workflow entrypoint invoking `omnidcc-maya` production, knowledge, and task tools directly. Respond in the user's language. Shares `OMNIDCC_DATA_ROOT` with Houdini and Nuke; never saves `.ma`/`.mb` scenes, textures, or renders into `data/`.
 
-Maya 咨询先调用 `omnidcc_search_memory(software="maya")`，再用 `omnidcc_get_memory` 读适用经验或用 `omnidcc_get_module_knowledge` 补读手册。适用的内部经验优先于任何外部搜索结果。一般问答直接回答。只问原因或做法时只查知识，用户要求看当前工程时才读取 Maya 会话，实际制作进入下方门禁。
+For Maya consulting, call `omnidcc_search_memory(software="maya")` first, then read applicable entries with `omnidcc_get_memory` or manuals with `omnidcc_get_module_knowledge`. Applicable internal memory takes priority over external search results. Answer general Q&A directly. Stay on the knowledge-only path for advice-only requests; inspect live Maya sessions only when the user asks to check the current scene, and enter the gate below for actual production edits.
 
-## 架构与启动说明
+## Architecture & Startup
 
-- **统一模块与桥接**：Maya 端通过共享 `Documents/maya/modules/omnidcc_maya.mod` 加载 `integrations/maya/shared` 下的统一 Python 2/3 兼容桥接与插件（延迟加载不改写已有用户脚本）。
-- **GUI 菜单**：Maya 内可通过 **OmniDCC Maya MCP** 菜单查看状态、启停当前窗口桥接；重启桥接可能更换端口，须重新发现并显式选择。
-- **按需启动新会话**：无可用会话且需要新开 Maya 时，调用 `start_maya(executable="已核实的 maya.exe 绝对路径")`（不附加 `-command`/`-script` 等启动参数，由共享模块自动加载）。等待就绪后重新 `list_maya_sessions` 并用完整身份字段 `connect_maya`。
+- **Unified Module & Bridge**: Maya loads the Python 2/3 compatible bridge and plugin under `integrations/maya/shared` via `Documents/maya/modules/omnidcc_maya.mod` (lazy-loaded without overwriting existing user scripts).
+- **GUI Menu**: Use the **OmniDCC Maya MCP** menu in Maya to check status and start/stop the window's bridge. Restarting the bridge may assign a new port—always re-discover and explicitly select the session.
+- **Launch on Demand**: When no session is running and a new Maya instance is needed, call `start_maya(executable="<verified absolute path to maya.exe>")` without extra `-command`/`-script` flags (the shared module loads automatically). Wait until ready, then re-run `list_maya_sessions` and connect with full identity fields via `connect_maya`.
 
-## 任务门禁与执行步骤
+## Task Gate & Execution Steps
 
-> 参数名区分：任务管理工具使用 `task_id`；受门禁的读取、修改、校验、保存、渲染与 Python 工具使用 `omnidcc_task_id`。
+> Parameter naming: Task management tools take `task_id`; gated read, edit, verification, save, render, and Python tools take `omnidcc_task_id`.
 
-1. **列出会话与核对场景（只读）**
-   - 调用 `list_maya_sessions` 展示版本、PID、`session_id`、端口、场景与插件状态；无法唯一确定时向用户确认。
-   - 用完整身份字段调用 `connect_maya`，再读取 `get_maya_scene_info` 与 `get_maya_renderer_status`。渲染器插件未加载时明确报告并请用户启用，不静默加载。
-2. **登记任务与收集证据**
-   - 调用 `omnidcc_begin_task` 登记 `software="maya"`、真实 `endpoint`、`scene_path`、`modules` 与 `input_paths`（正式布光渲染用 `kind="production"`；单灯微调用 `kind="quick_tweak"`）。由助手从 `omnidcc_get_module_catalog` 按制作内容选择，例如建模 `modeling`、动画 `animation`、绑定 `rigging`、灯光 `lighting`。总结时按每条方法写入相应手册。
-   - **优先调用 `omnidcc_prepare_task_brief(task_id=...)`** 一次读取 `production_rules(software="maya")`、`context`、模块手册与记忆，自动记齐门禁凭据；需要展开全文时再带 `omnidcc_task_id` 调用 `omnidcc_get_memory` / `omnidcc_get_user_rule`。
-   - `production` 调用 `omnidcc_set_task_plan` 保存 `method`、`applies_when`、`changes`、`selected_sources`（`memory:` IDs）及 `source_adaptations`（无适用记录写清 `no_match_reason`）；`quick_tweak` 读完简报后即可微调。
-3. **场景加载、灯光与渲染操作（全部携带 `omnidcc_task_id`）**
-   - **打开工程**：优先使用 `load_scene` 切换工程；切换后先 `omnidcc_update_task` 更新 `scene_path` 并刷新方案。
-   - **灯光检查与编辑**：`list_maya_lights` / `inspect_maya_light` 获取真实节点类型与可读属性（使用完整 DAG 路径）；`create_maya_light` / `update_maya_light` 保留各渲染器原生参数单位。
-   - **HDRI 绑定**：`set_maya_hdri` 仅接受已存在的绝对路径，先核对色彩空间名称。
-   - **照明连接**：`set_maya_light_link` 修改后核对返回的实际连接并渲染确认。
-   - **单帧渲染与视觉审片**：携带同一 `omnidcc_task_id` 调用 `render_maya_frame` 输出单帧，仅认可返回的非空图像文件，并**按配套 `omnidcc-visual-critique`（及其 `references/maya_lighting_critique.md`）做灯光审片**（黑白灰层级、Key/Fill/Rim 光比、冷暖色温对比、接触阴影与材质高光粗糙度）。
-   - **断连与超时**：超时或断连后禁止自动重试；先检查现场，重新连接后用 `get_maya_render_status` 查询 `job_id`。
-   - **Python 兜底**：`execute_maya_python` 仅作最后手段，不可绕过门禁。
-4. **保存、校验与经验学习（免工程归档）**
-   - `save_scene` 保存当前工程；`verify_network` 检查 unknown 节点。
-   - 阶段进度用 `omnidcc_save_checkpoint(..., software="maya")`；续作先核对真实场景，条件变化先 `omnidcc_update_task`。
-   - **无需归档 `.ma`/`.mb` 或渲染图到 `data/`**；直接调用 `omnidcc_finish_task` 提交当前 `revision` 与包含审片结论的真实 `verification_note`（`case_id` 留空）。
-   - 若提炼出跨项目通用的灯光/材质/渲染经验，按 `omnidcc-learning` 脱敏调用 `omnidcc_submit_experience` 或在用户认可后执行 `accepted` 反馈与 `omnidcc_finalize_learning`。
+1. **Discover Sessions & Inspect Scene (Read-Only)**
+   - Call `list_maya_sessions` to show version, PID, `session_id`, port, scene, and plugin status; ask the user to confirm if multiple sessions are ambiguous.
+   - Call `connect_maya` with full identity fields, then read `get_maya_scene_info` and `get_maya_renderer_status`. If a renderer plugin is unloaded, report it clearly and ask the user to enable it rather than loading it silently.
+2. **Register Task & Collect Evidence**
+   - Call `omnidcc_begin_task` with `software="maya"`, real `endpoint`, `scene_path`, `modules`, and `input_paths` (`kind="production"` for full lighting/rendering; `kind="quick_tweak"` for single-light tweaks). Pick modules from `omnidcc_get_module_catalog` (e.g., `modeling`, `animation`, `rigging`, `lighting`). Map each method to the right manual during wrap-up.
+   - **Call `omnidcc_prepare_task_brief(task_id=...)` first** to fetch `production_rules(software="maya")`, `context`, module manuals, and memory in one call while recording gate credentials; call `omnidcc_get_memory` / `omnidcc_get_user_rule` with `omnidcc_task_id` when full entries are needed.
+   - For `production`, call `omnidcc_set_task_plan` with `method`, `applies_when`, `changes`, `selected_sources` (`memory:` IDs), and `source_adaptations` (or `no_match_reason`); `quick_tweak` unlocks edits after reading the brief.
+3. **Scene Loading, Lighting & Rendering (All with `omnidcc_task_id`)**
+   - **Open Scene**: Prefer `load_scene` to switch scenes; immediately call `omnidcc_update_task` with the new `scene_path` and refresh the plan.
+   - **Light Inspection & Editing**: Use `list_maya_lights` / `inspect_maya_light` to retrieve true node types and readable attributes (full DAG paths); `create_maya_light` / `update_maya_light` preserve native renderer units.
+   - **HDRI Binding**: `set_maya_hdri` accepts existing absolute paths only; verify the color space name first.
+   - **Light Linking**: After calling `set_maya_light_link`, verify the returned links and confirm with a render.
+   - **Single-Frame Render & Visual Critique**: Call `render_maya_frame` with the same `omnidcc_task_id`, accept only a returned non-empty image file, and **run a lighting critique following `omnidcc-visual-critique` (and `references/maya_lighting_critique.md`)** covering tonal hierarchy, Key/Fill/Rim ratio, warm/cool contrast, contact shadows, and specular roughness.
+   - **Disconnects & Timeouts**: Never auto-retry after a timeout or disconnect; inspect live state first, reconnect, and poll `job_id` via `get_maya_render_status`.
+   - **Python Fallback**: Treat `execute_maya_python` strictly as a last resort and never use it to bypass the gate.
+4. **Save, Verify & Distill Knowledge (No Scene Archiving)**
+   - Call `save_scene` to save the active scene and `verify_network` to check for unknown nodes.
+   - Record milestone progress with `omnidcc_save_checkpoint(..., software="maya")`; re-verify live state before resuming and call `omnidcc_update_task` when conditions change.
+   - **Do not archive `.ma`/`.mb` files or renders into `data/`**; call `omnidcc_finish_task` with the current `revision` and a real `verification_note` including visual critique findings (`case_id` left empty).
+   - If reusable cross-project lighting/shader/render lessons emerge, sanitize and submit via `omnidcc-learning` (`omnidcc_submit_experience`, or `accepted` feedback + `omnidcc_finalize_learning` after user approval).
 
-## 当前能力边界
+## Current Scope Boundaries
 
-- 当前覆盖灯光与单帧渲染；Render View 窗口控制尚未实现。
-- 未验证的插件/版本、许可证错误与缺失属性必须如实报告。
+- Covers lighting and single-frame rendering; interactive Render View window control is not yet implemented.
+- Unverified plugins/versions, license errors, and missing attributes must be reported accurately.

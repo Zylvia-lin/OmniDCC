@@ -1,15 +1,15 @@
-# 安全说明
+# Security Policy
 
-## 报告漏洞
+## Reporting a Vulnerability
 
-请通过 [mlinchun@icloud.com](mailto:mlinchun@icloud.com) 私下报告漏洞，邮件标题建议为 `[OmniDCC Security] 简述问题`。请提供受影响版本、复现条件、可能影响及脱敏后的证据。维护者确认可公开前，请勿在公开 Issue 中粘贴凭据、攻击载荷或私人工程。
+Please report security vulnerabilities privately to [mlinchun@icloud.com](mailto:mlinchun@icloud.com) with the subject `[OmniDCC Security] <short summary>`. Include affected versions, reproduction steps, potential impact, and sanitized evidence. Do not post credentials, exploit payloads, or private scenes in public issues before maintainers confirm disclosure.
 
-本项目处于早期开发阶段，优先处理当前主分支的问题，暂不承诺固定响应时限或旧版本维护周期。
+OmniDCC is in early development. Fixes are prioritized on the `main` branch with no guaranteed SLA or backport window for older versions.
 
-## 运行边界
+## Operational Boundaries
 
-OmniDCC 的桥接能够执行软件内操作和代码。请只向可信的本地宿主开放，保持监听地址为回环地址，不要直接暴露到局域网或公网；本项目没有提供面向公网的认证和隔离部署方案。
+OmniDCC bridges can execute in-app DCC operations and code. Expose them only to trusted local hosts bound to loopback (`127.0.0.1`), and never expose them directly to a LAN or the public internet. OmniDCC does not provide public-facing authentication or sandboxed multi-tenant isolation.
 
-任务门禁用于制作流程约束，不能替代任意 Python、第三方插件或 DCC 操作的安全沙箱。执行外部 Skill、工程脚本或模型建议前，需要理解其来源和影响。
+Task gates enforce production workflow rules and are not a security sandbox for arbitrary Python, third-party plugins, or DCC operations. Review the origin and impact of external skills, scene scripts, or model-generated commands before execution.
 
-运行数据和归档可能包含客户资料、绝对路径、参考图与制作经验。公开日志、案例或问题复现前请检查内容与授权。发现已提交的凭据时应先撤销或轮换，再处理 Git 历史；删除当前文件不能使已公开的凭据失效。
+Runtime data and archives may contain client materials, absolute paths, reference images, and production notes. Audit contents and permissions before sharing logs, demos, or reproductions. If credentials are accidentally committed, revoke or rotate them immediately before cleaning Git history—deleting a file in a later commit does not invalidate leaked secrets.
