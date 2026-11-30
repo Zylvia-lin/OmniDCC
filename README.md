@@ -1,6 +1,6 @@
 # OmniDCC
 
-面向 **Houdini、Nuke 与 Maya** 的本地 MCP 制作助手，让 Codex、Antigravity 等支持 MCP 的 AI 助手直接操作本地 DCC 软件，并在制作过程中持续沉淀可复用的规范与经验。
+面向 **Houdini、Nuke 与 Maya** 的本地 MCP 制作助手，让 Claude、Codex、Antigravity 等支持 MCP 的 AI 助手直接操作本地 DCC 软件，并在制作过程中持续沉淀可复用的规范与经验。
 
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
