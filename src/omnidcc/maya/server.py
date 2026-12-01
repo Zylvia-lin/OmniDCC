@@ -16,7 +16,7 @@ from omnidcc.maya.client import DEFAULT_PORTS, MayaConnection, discover, validat
 from omnidcc.maya.launcher import start_maya as launch_maya
 from omnidcc.task_tools import GATE_TOOLS, install_task_gates
 from omnidcc.tool_profiles import apply_tool_profile
-from omnidcc.vfx_catalog import omnidcc_search_published_templates
+from omnidcc.vfx_catalog import omnidcc_download_template_preview, omnidcc_search_published_templates
 from omnidcc.workflow import HOST_STARTUP_INSTRUCTIONS
 
 Renderer = Literal["arnold", "redshift"]
@@ -40,6 +40,7 @@ def register_shared_tools(mcp):
         if function.__name__ not in excluded and not function.__name__.startswith("omnidcc_render_view_"):
             mcp.tool()(function)
     mcp.tool()(omnidcc_search_published_templates)
+    mcp.tool()(omnidcc_download_template_preview)
 
 
 def build_server(connection=None, ports=DEFAULT_PORTS):

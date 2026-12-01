@@ -12,7 +12,7 @@ from omnidcc.modules import TAXONOMY_VERSION
 from omnidcc.production import ProductionBridge, check_path, production_rules
 from omnidcc.task_tools import install_task_gates
 from omnidcc.tool_profiles import apply_tool_profile, resolve_tool_profile
-from omnidcc.vfx_catalog import omnidcc_search_published_templates
+from omnidcc.vfx_catalog import omnidcc_download_template_preview, omnidcc_search_published_templates
 from omnidcc.workflow import HOST_STARTUP_INSTRUCTIONS
 
 
@@ -55,6 +55,7 @@ def get_server():
     for function in shared_functions():
         mcp.tool()(function)
     mcp.tool()(omnidcc_search_published_templates)
+    mcp.tool()(omnidcc_download_template_preview)
 
     from fxhoudinimcp._sdk import Context
 

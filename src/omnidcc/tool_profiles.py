@@ -14,6 +14,7 @@ PROTECTED_TOOLS = frozenset(
         "omnidcc_status",
         "omnidcc_check_production_path",
         "omnidcc_search_published_templates",
+        "omnidcc_download_template_preview",
         "get_workflow_guide",
     }
 )
