@@ -79,6 +79,7 @@ When the user asks to extract reusable lessons from an existing scene (`.hip` / 
 
 - **Knowledge Recall**: Start tasks with `omnidcc_prepare_task_brief(task_id=...)` to pull `production_rules`, `module_knowledge`, and `memory_matches` in one call. When `reference_hint.has_matches=true`, inspect candidate references with `include_candidates=true` under the same filters.
 - **FX Template Search (FX Only)**: When FX work can reuse an existing scene, HDA, or node asset, call `omnidcc_search_published_templates` against the external FX Template library instead of storing heavy asset cards in `omnidcc/data`.
+  - **Auto-Preview Rule (`<= 3` results)**: When a search returns **1 to 3 templates**, immediately download each template's preview `.mov` (`omnidcc_download_template_preview` or `download_mov=True`), convert it to a looping animated WebP (~800px wide, native FPS) in the conversation artifact directory, and embed it inline in the chat response alongside a clickable link to the original `.mov` (if video conversion is unavailable, fall back to inspecting key frames and providing the local `.mov` link). When **more than 3 templates** match, present the summary table first and let the user choose which previews to download.
 
 ## 6. Periodic Memory Consolidation (Dream)
 
