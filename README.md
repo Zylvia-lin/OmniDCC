@@ -76,9 +76,11 @@ OmniDCC runs from your local clone. To upgrade after pulling new commits, re-run
 
 For VFX workflows that reuse existing FX scenes, HDAs, textures, and video previews, pair OmniDCC with [FX Template](https://github.com/Zylvia-lin/FX-Template). Once its local desktop app is running, you can search published FX templates by name or tag right inside your agent chat.
 
-### Knowledge Consolidation (Dream)
+### Knowledge Consolidation (Dream) & Tuning
 
 As knowledge accumulates, run the **Dream** consolidation workflow (`omnidcc_dream_memory`, `preview` then `apply`) to merge duplicates, resolve conflicts, and rebuild module manuals. **OmniDCC never runs Dream automatically in the background**—trigger it manually in chat (e.g., `"Run OmniDCC Dream consolidation"`) or configure a scheduled task in your MCP host or OS.
+
+For a structured roadmap on seeding production rules, read-only scene breakdowns, feedback distillation, skill reviews, Dream consolidation, and tool-surface/embedding tuning, see the [Training & Tuning Guide](public-docs/en/training-and-tuning.md).
 
 ## Local Development
 
@@ -97,6 +99,7 @@ To install optional Nuke dependencies as well, run `uv sync --frozen --group nuk
 
 - [Documentation Index](public-docs/en/README.md) ([中文文档索引](public-docs/README.md))
 - [Usage Guide](public-docs/en/usage-guide.md)
+- [Training & Tuning Guide](public-docs/en/training-and-tuning.md)
 - [Windows One-Click Installation](public-docs/en/installation.md)
 - [Nuke Integration & Standalone Learning](public-docs/en/nuke-integration.md)
 - [Maya Integration](public-docs/en/maya.md)

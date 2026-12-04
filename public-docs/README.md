@@ -7,6 +7,7 @@ OmniDCC 通过 Git 共享经审阅的工艺摘要和基础规范。任务、原�
 ## 核心文档
 
 - [使用指南](使用指南.md)：经验沉淀规则、任务门禁流程、Dream 知识整理、Houdini / Nuke / Maya 实战用法及特效模板库直连。
+- [训练与调优方案](训练与调优方案.md)：面向 OmniDCC 五层架构的冷启动、在线反馈提纯、Skill 复盘、Dream 整理、工具面收敛与语义检索调优路线。
 - [Windows 一键安装](一键安装.md)：通过 `Install-OmniDCC.bat` / PowerShell 安装 Houdini、Nuke 桥接与宿主配置。
 - [Nuke 接入说明](Nuke接入与独立学习.md)：Nuke 11.0+ 多窗口会话、节点与 Viewer 工具、`.nk` 工具集导入及跨软件渲染问题反馈。
 - [Maya 接入说明](maya.md)：Maya Python 2 / 3 共享 `.mod` 安装、Arnold / Redshift 灯光与单帧渲染。

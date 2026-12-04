@@ -76,9 +76,11 @@ OmniDCC 启动时使用本机已安装的版本。升级时手动更新仓库并
 
 如果是特效制作场景，需要管理和复用现成的特效工程、HDA、贴图与视频预览，可配合安装 [FX Template](https://github.com/Zylvia-lin/FX-Template)。按其文档启动本地桌面端后，即可在对话中直接按名称或标签检索已发布的特效工程模板。
 
-### 知识整理（Dream）
+### 知识整理（Dream）与训练调优
 
 经验积累一段时间后，可以通过 **Dream** 机制（`omnidcc_dream_memory`，先 `preview` 再 `apply`）合并重复条目、解决冲突并刷新模块手册。**OmniDCC 不会在后台自动执行 Dream**，需要你在需要时**手动在对话中要求执行**（例如：“执行一次 OmniDCC Dream 整理”），或在 MCP 宿主 / 系统中**自行创建定时任务**定期触发。
+
+关于如何从空白知识库起步，系统化完成规范注入、只读拆解、反馈提纯、Skill 复盘、Dream 整理与工具面/语义检索调优，请参阅 [训练与调优方案](public-docs/训练与调优方案.md)。
 
 ## 本地开发
 
@@ -97,6 +99,7 @@ uv run pytest --basetemp=.tmp/pytest
 
 - [全部文档索引](public-docs/README.md)（[English Docs](public-docs/en/README.md)）
 - [使用指南](public-docs/使用指南.md)
+- [训练与调优方案](public-docs/训练与调优方案.md)
 - [Windows 一键安装](public-docs/一键安装.md)
 - [Nuke 接入说明](public-docs/Nuke接入与独立学习.md)
 - [Maya 接入说明](public-docs/maya.md)
