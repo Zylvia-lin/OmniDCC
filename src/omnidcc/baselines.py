@@ -152,8 +152,9 @@ def baseline_lock(root: Path):
                 else:
                     fcntl.flock(handle, fcntl.LOCK_UN)
     finally:
-        with suppress(OSError):
-            lock.unlink(missing_ok=True)
+        if os.name == "nt":
+            with suppress(OSError):
+                lock.unlink(missing_ok=True)
         tlock.release()
 
 

@@ -8,10 +8,12 @@ import os
 import re
 import ssl
 import sys
-import tempfile
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
+
+from omnidcc.config import data_root
 
 _SOURCE = "vfx-template-library"
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -177,10 +179,37 @@ def _trim_budget(payload: dict, max_chars: int) -> dict:
 
 
 def _default_preview_dir() -> Path:
-    data_root = os.environ.get("OMNIDCC_DATA_ROOT", "").strip()
-    if data_root:
-        return Path(data_root) / "vfx_previews"
-    return Path(tempfile.gettempdir()) / "fx-agent-vfx-previews"
+    return (data_root() / "tmp").resolve()
+
+
+def _resolve_safe_preview_dir(download_dir: str) -> Path:
+    base_dir = _default_preview_dir()
+    raw = download_dir.strip()
+    if not raw:
+        return base_dir
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = base_dir / candidate
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(base_dir):
+        raise ValueError(f"下载目录必须位于受控临时目录内: {base_dir}")
+    return resolved
+
+
+def _resolve_safe_preview_file(output_path: str, template_id: str) -> Path:
+    base_dir = _default_preview_dir()
+    raw = output_path.strip()
+    if not raw:
+        return base_dir / f"{template_id}.mov"
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = base_dir / candidate
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(base_dir):
+        raise ValueError(f"下载路径必须位于受控临时目录内: {base_dir}")
+    if resolved.suffix.lower() != ".mov":
+        raise ValueError("预览文件扩展名必须为 .mov")
+    return resolved
 
 
 def _safe_filename(title: str, template_id: str) -> str:
@@ -195,7 +224,7 @@ def _download_preview_sync(
     destination: Path,
 ) -> dict:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = destination.with_suffix(destination.suffix + ".part")
+    tmp_path = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.part")
     route = f"{conn.base_path}{conn.api_prefix}/templates/{template_id}/preview"
     client = _open_client(conn, timeout=30.0)
     try:
@@ -257,7 +286,7 @@ def _search(
     items = result.get("items")
     if isinstance(items, list):
         origin = conn.origin()
-        target_dir = Path(download_dir) if download_dir.strip() else _default_preview_dir()
+        target_dir = _resolve_safe_preview_dir(download_dir) if download_mov else _default_preview_dir()
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -277,10 +306,10 @@ def _search(
 
 
 def _download_single(template_id: str, output_path: str = "") -> dict:
+    dest = _resolve_safe_preview_file(output_path, template_id)
     conn = _catalog_connection()
     if conn is None:
         return {"source": _SOURCE, "available": False, "ok": False}
-    dest = Path(output_path) if output_path.strip() else _default_preview_dir() / f"{template_id}.mov"
     try:
         result = _download_preview_sync(conn, template_id, dest)
         return {"source": _SOURCE, "available": True, **result}

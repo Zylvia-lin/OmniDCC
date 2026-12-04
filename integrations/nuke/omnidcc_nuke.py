@@ -1,6 +1,8 @@
 """Load the pinned bridge in Nuke. This module has no external dependencies."""
 
+import binascii
 import errno
+import hmac
 import io
 import json
 import os
@@ -20,9 +22,54 @@ from omnidcc_nuke_compat import (
     text_type,
 )
 
+_CLIENT_AUTH = threading.local()
+_EVENT_SOCKET_LOCK = threading.Lock()
+_MAX_CONCURRENT_CLIENTS = 16
+
+
+def _new_auth_token():
+    return binascii.hexlify(os.urandom(32)).decode("ascii")
+
+
+def _tokens_match(provided, expected):
+    if not isinstance(provided, (str, text_type)) or not isinstance(expected, (str, text_type)):
+        return False
+    try:
+        a = provided.encode("utf-8") if isinstance(provided, text_type) else provided
+        b = expected.encode("utf-8") if isinstance(expected, text_type) else expected
+    except UnicodeError:
+        return False
+    return bool(hmac.compare_digest(a, b))
+
+
+def _authenticate_client(params, server=None):
+    expected = getattr(server, "_omnidcc_auth_token", None) if server is not None else None
+    if not expected:
+        _CLIENT_AUTH.authenticated = True
+        return {"status": "ok", "result": {"authenticated": True}}
+    token = params.get("token") if isinstance(params, dict) else None
+    if _tokens_match(token, expected):
+        _CLIENT_AUTH.authenticated = True
+        return {"status": "ok", "result": {"authenticated": True}}
+    _CLIENT_AUTH.authenticated = False
+    return {"status": "error", "error": "Invalid authentication token"}
+
 
 def _dispatch_with_result(self, callback, *args):
+    if not getattr(self, "_running", True):
+        raise RuntimeError("Nuke MCP server has stopped")
+    if callback is _authenticate_client:
+        params = args[0] if args else {}
+        return _authenticate_client(params, server=self)
+
     import omnidcc_nuke_addon
+
+    is_handshake = callback is _session_handshake or callback is getattr(
+        omnidcc_nuke_addon, "_handshake_data", None
+    )
+    expected_token = getattr(self, "_omnidcc_auth_token", None)
+    if expected_token and not is_handshake and not getattr(_CLIENT_AUTH, "authenticated", False):
+        return {"status": "error", "error": "Authentication required"}
 
     nuke = omnidcc_nuke_addon._get_nuke()
     if not nuke.GUI:
@@ -35,7 +82,7 @@ def _dispatch_with_result(self, callback, *args):
             value = callback(*args)
             return {"ok": True, "value": json.loads(json.dumps(value, default=text_type))}
         except Exception as error:
-            return {"ok": False, "error": '{}: {}'.format(type(error).__name__, error)}
+            return {"ok": False, "error": u'{}: {}'.format(type(error).__name__, error)}
 
     result = nuke.executeInMainThreadWithResult(invoke, args=())
     if not isinstance(result, dict) or "ok" not in result:
@@ -108,6 +155,7 @@ def _serve_exclusive(self):
     self._server_sock = listener
     self._omnidcc_clients_lock = threading.Lock()
     self._omnidcc_clients = set()
+    worker_slots = threading.BoundedSemaphore(_MAX_CONCURRENT_CLIENTS)
     worker_threads = []
     self._emit_log('Listening exclusively on 127.0.0.1:{}'.format(self.port))
 
@@ -121,6 +169,7 @@ def _serve_exclusive(self):
                 self._omnidcc_clients.discard(client_sock)
             with suppress(OSError, socket.error):
                 client_sock.close()
+            worker_slots.release()
 
     try:
         while self._running:
@@ -132,11 +181,23 @@ def _serve_exclusive(self):
                 continue
             except (OSError, socket.error):
                 break
+            if not worker_slots.acquire(False):
+                with suppress(OSError, socket.error):
+                    client.close()
+                continue
             with self._omnidcc_clients_lock:
                 self._omnidcc_clients.add(client)
             worker = threading.Thread(target=_run_client, args=(client, addr))
             worker.daemon = True
-            worker.start()
+            try:
+                worker.start()
+            except Exception:
+                with self._omnidcc_clients_lock:
+                    self._omnidcc_clients.discard(client)
+                with suppress(OSError, socket.error):
+                    client.close()
+                worker_slots.release()
+                continue
             worker_threads.append(worker)
             worker_threads = [t for t in worker_threads if t.is_alive()]
     finally:
@@ -214,6 +275,7 @@ class _BoundedClientSocket(object):
 def _handle_client_with_cleanup(self, client):
     import omnidcc_nuke_addon as addon
 
+    _CLIENT_AUTH.authenticated = False
     proxy = _BoundedClientSocket(client, self)
     try:
         if self._running:
@@ -221,12 +283,14 @@ def _handle_client_with_cleanup(self, client):
                 proxy.settimeout(1.0)
             return self._omnidcc_original_handle_client(proxy)
     finally:
+        _CLIENT_AUTH.authenticated = False
         with suppress(OSError, socket.error):
             client.shutdown(socket.SHUT_RDWR)
         with suppress(OSError, socket.error):
             client.close()
-        if getattr(addon, "_event_client_socket", None) in (client, proxy):
-            addon._event_client_socket = None
+        with _EVENT_SOCKET_LOCK:
+            if getattr(addon, "_event_client_socket", None) in (client, proxy):
+                addon._event_client_socket = None
 
 
 def _install_lifecycle(addon):
@@ -305,6 +369,9 @@ def _write_session_record(path, record):
     temporary = os.path.splitext(path)[0] + '.tmp'
     with io.open(temporary, 'w', encoding='utf-8') as stream:
         stream.write(text_type(json.dumps(record, ensure_ascii=True)))
+    if sys.platform != "win32":
+        with suppress(OSError):
+            os.chmod(temporary, 0o600)
     replace_file(temporary, path)
 
 
@@ -320,6 +387,8 @@ def _refresh_session_heartbeat(server):
     path = os.path.join(_session_directory(), '{}.json'.format(os.getpid()))
     now = time.time()
     with _SESSION_IO_LOCK:
+        if not getattr(server, "_running", False) or getattr(server, "_server_sock", None) is None:
+            return
         last_time = getattr(server, "_omnidcc_last_heartbeat", 0.0)
         if (now - last_time) < 5.0 and os.path.isfile(path):
             return
@@ -330,6 +399,7 @@ def _refresh_session_heartbeat(server):
             "script": script,
             "nuke_version": nuke_version,
             "updated_at": now,
+            "token": getattr(server, "_omnidcc_auth_token", ""),
         }
         try:
             _write_session_record(path, record)
@@ -366,6 +436,7 @@ def _publish_session(addon, server, state):
                 "script": script,
                 "nuke_version": nuke_version,
                 "updated_at": now,
+                "token": getattr(server, "_omnidcc_auth_token", ""),
             }
             _write_session_record(path, record)
             addon._omnidcc_last_session_pub = (sig, now)
@@ -379,6 +450,7 @@ def _session_handshake():
 
     result = addon._omnidcc_original_handshake()
     result["session_id"] = addon._omnidcc_server._omnidcc_session_id
+    result["auth_required"] = bool(getattr(addon._omnidcc_server, "_omnidcc_auth_token", None))
     return result
 
 
@@ -462,6 +534,7 @@ def start(port=8187, auto_port=True):
     # Remove disabled commands at the Nuke TCP bridge layer as well as MCP surface.
     addon.COMMANDS.pop("execute_python", None)
     addon.COMMANDS.pop("auto_layout", None)
+    addon.COMMANDS["omnidcc_auth"] = _authenticate_client
     addon.COMMANDS["reload_nuke_tools"] = _reload_tool_modules
     _install_dispatch(addon)
     _install_lifecycle(addon)
@@ -486,6 +559,8 @@ def start(port=8187, auto_port=True):
     addon._omnidcc_server = server
     if server is not None and not hasattr(server, "_omnidcc_session_id"):
         server._omnidcc_session_id = uuid.uuid4().hex
+    if server is not None and not getattr(server, "_omnidcc_auth_token", None):
+        server._omnidcc_auth_token = _new_auth_token()
     state = _listener_state(server)
     if state == "Stopping":
         _write_console_log("Previous connection is stopping; wait before starting again")
@@ -495,6 +570,7 @@ def start(port=8187, auto_port=True):
         server._omnidcc_base_port = port
         server._omnidcc_auto_port = auto_port
         server._omnidcc_session_id = uuid.uuid4().hex
+        server._omnidcc_auth_token = _new_auth_token()
         addon._omnidcc_server = server
         _attach_console(addon, server)
         server.start()

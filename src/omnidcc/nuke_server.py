@@ -12,7 +12,7 @@ from mcp.server.fastmcp import FastMCP
 from omnidcc.config import data_root, session_root
 from omnidcc.nuke_graph_tools import register as register_graph_tools
 from omnidcc.nuke_pipeline_tools import register as register_pipeline_tools
-from omnidcc.nuke_sessions import list_sessions
+from omnidcc.nuke_sessions import get_session_token, list_sessions
 from omnidcc.nuke_viewer_tools import register as register_viewer_tools
 from omnidcc.task_tools import install_task_gates
 from omnidcc.tool_profiles import apply_tool_profile
@@ -33,9 +33,32 @@ class SerializedConnection:
         self.failed = False
         self.handshake = None
 
+    def _authenticate(self, connection, port: int, handshake: dict | None) -> None:
+        if not isinstance(handshake, dict):
+            return
+        token = get_session_token(
+            session_root(),
+            port=port,
+            pid=handshake.get("pid") if isinstance(handshake.get("pid"), int) else None,
+            session_id=handshake.get("session_id")
+            if isinstance(handshake.get("session_id"), str)
+            else None,
+        )
+        if not token:
+            if handshake.get("auth_required"):
+                raise RuntimeError("Missing local Nuke session authentication token")
+            return
+        connection.send_command("omnidcc_auth", {"token": token})
+
     def connect(self) -> dict:
         with self._lock:
-            self.handshake = self._connection.connect(retries=1)
+            handshake = self._connection.connect(retries=1)
+            try:
+                self._authenticate(self._connection, self.port, handshake)
+            except Exception:
+                self.disconnect()
+                raise
+            self.handshake = handshake
             return self.handshake
 
     def disconnect(self) -> None:
@@ -78,6 +101,8 @@ class SerializedConnection:
                     raise ValueError("Nuke session identity changed; refresh list_nuke_sessions")
                 if not parse_version(handshake).at_least(11, 0):
                     raise ValueError("OmniDCC Nuke adapter requires Nuke 11.0 or newer")
+                if candidate is not self._connection:
+                    self._authenticate(candidate, port, handshake)
                 info = (
                     self.send_command("get_script_info")
                     if candidate is self._connection

@@ -36,8 +36,12 @@ async def check(final_script: str) -> None:
                 "session_id": target["session_id"], "expected_script": target["script"],
             })
             info = await call("get_script_info", {})
-            assert info["name"] == target["script"]
-            assert selected["handshake"]["pid"] == target["pid"]
+            if info["name"] != target["script"]:
+                raise RuntimeError(f"Expected script {target['script']!r}, got {info['name']!r}")
+            if selected["handshake"]["pid"] != target["pid"]:
+                raise RuntimeError(
+                    f"Expected pid {target['pid']!r}, got {selected['handshake']['pid']!r}"
+                )
             verified.append({"pid": target["pid"], "port": target["port"], "script": info})
         print(json.dumps({"synthetic": False, "verified_switches": verified}, ensure_ascii=False, indent=2))
 

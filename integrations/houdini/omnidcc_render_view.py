@@ -102,7 +102,7 @@ def save(output_path, pane_name='OmniDCC_Render_View', token=None, overwrite=Fal
             invalid = int(np.sum(~np.all(finite_mask, axis=1)))
             safe = np.where(finite_mask, arr, 0.0)
             maxima = [
-                float(np.max(safe[:, c])) if np.any(finite_mask[:, c]) else 0.0
+                float(np.max(arr[finite_mask[:, c], c])) if np.any(finite_mask[:, c]) else 0.0
                 for c in range(4)
             ]
             rgb_nonzero = int(np.sum(np.any(safe[:, :3] > 0, axis=1)))

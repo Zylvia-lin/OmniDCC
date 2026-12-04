@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import sys
 import tomllib
 from datetime import datetime
 from pathlib import Path
@@ -70,6 +71,10 @@ def main():
     parser.add_argument("--bridge-port", type=int, help="Optional fixed port; omit for multi-session free bind")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
+    if os.name != "nt":
+        parser.error("Maya installer only supports Windows")
+    if Path(sys.executable).resolve() != (ROOT / ".venv/Scripts/python.exe").resolve():
+        parser.error("Run this installer with the repository .venv/Scripts/python.exe")
     config = Path.home() / ".codex/config.toml"
     original = config.read_text(encoding="utf-8") if config.exists() else ""
     shared = tomllib.loads(original).get("mcp_servers", {}).get("omnidcc-houdini", {}).get("env", {}).get("OMNIDCC_DATA_ROOT")
@@ -120,7 +125,7 @@ def main():
             finally:
                 temporary.unlink(missing_ok=True)
         old_module.unlink(missing_ok=True)
-    except Exception:
+    except BaseException:
         for path, content in snapshots.items():
             if content is None:
                 path.unlink(missing_ok=True)

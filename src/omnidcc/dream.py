@@ -2,12 +2,13 @@
 
 import hashlib
 import json
+import sqlite3
 import uuid
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from omnidcc.memory import Experience, usable_sql
+from omnidcc.memory import Experience, usable_sql, validate_text_only_hygiene
 from omnidcc.module_guides import refresh_guides
 from omnidcc.modules import normalize_modules, require_classified_modules
 from omnidcc.store import compact
@@ -233,6 +234,9 @@ def dream(store, mode, expected_snapshot, actions, cursor, limit, software, modu
                     source_ref=f"dream:{run_id}",
                     project_dependent=False,
                 )
+                validate_text_only_hygiene(
+                    request.title, request.method, request.reason, request.applies_when
+                )
                 memory_id = uuid.uuid4().hex
                 record = request.model_dump() | {
                     "memory_id": memory_id,
@@ -261,27 +265,32 @@ def dream(store, mode, expected_snapshot, actions, cursor, limit, software, modu
                         }
                     ).encode()
                 ).hexdigest()
-                db.execute(
-                    "INSERT INTO memories VALUES (?,?,?,?,?,?,?)",
-                    (
-                        memory_id,
-                        "__knowledge__",
-                        "",
-                        status,
-                        content_digest,
-                        payload,
-                        " ".join(
-                            [
-                                action.title,
-                                action.method,
-                                action.reason,
-                                action.applies_when,
-                                request.kind,
-                                *request.modules,
-                            ]
-                        ).casefold(),
-                    ),
-                )
+                try:
+                    db.execute(
+                        "INSERT INTO memories VALUES (?,?,?,?,?,?,?)",
+                        (
+                            memory_id,
+                            "__knowledge__",
+                            "",
+                            status,
+                            content_digest,
+                            payload,
+                            " ".join(
+                                [
+                                    action.title,
+                                    action.method,
+                                    action.reason,
+                                    action.applies_when,
+                                    request.kind,
+                                    *request.modules,
+                                ]
+                            ).casefold(),
+                        ),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError(
+                        f"Duplicate dream synthesis content for title '{action.title}'"
+                    ) from exc
                 db.executemany(
                     "INSERT INTO knowledge_sources VALUES (?,?,?)",
                     [(memory_id, s, p) for s, p in sources],

@@ -92,9 +92,9 @@ async def guard_command(
             "上游 import_file 不展开 $HIP 且会写入绝对路径；请用 build_network 创建相应读取节点并设置 $HIP 路径"
         )
     elif command == "graph.build_network":
-        for node in prepared.get("nodes", []):
-            parms = node.get("parms", {})
-            exprs = node.get("expressions", {}) | node.get("exprs", {})
+        for node in prepared.get("nodes") or []:
+            parms = node.get("parms") or {}
+            exprs = (node.get("expressions") or {}) | (node.get("exprs") or {})
             _file_values(parms, exprs)
             kind = _base_type(node.get("type", ""))
             if kind == "file":
@@ -115,7 +115,7 @@ async def guard_command(
             "使用 build_network 同时创建 File/File Cache 和合规路径，避免默认路径不符合 $HIP 规范"
         )
     elif command in CHECKED_COMMANDS:
-        changes = prepared.get("params", {}) if command.endswith("set_parameters") else {}
+        changes = (prepared.get("params") or {}) if command.endswith("set_parameters") else {}
         if command.endswith("set_parameter"):
             parm_name = prepared.get("parm_name")
             if not parm_name:

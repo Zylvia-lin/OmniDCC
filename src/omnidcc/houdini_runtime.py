@@ -49,7 +49,9 @@ def prepare_runtime(root: Path, source: Path) -> Path:
             shutil.copy2(patch.parent / name, staged / f"STARTUP-{name}")
         try:
             staged.rename(destination)
-        except FileExistsError:
+        except OSError:
+            if not destination.exists():
+                raise
             if (destination / STARTUP).read_bytes() != patch.read_bytes():
                 raise ValueError(f"Conflicting Houdini runtime: {destination}") from None
     return destination

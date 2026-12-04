@@ -38,6 +38,7 @@ Issues = "https://github.com/Zylvia-lin/OmniDCC/issues"
 omnidcc = "omnidcc.__main__:main"
 omnidcc-houdini = "omnidcc.__main__:main"
 omnidcc-maya = "omnidcc.maya.server:main"
+omnidcc-nuke = "omnidcc.nuke_server:main"
 
 [dependency-groups]
 dev = [
@@ -53,6 +54,10 @@ nuke = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/omnidcc"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"integrations/houdini/omnidcc_render_view.py" = "omnidcc/_houdini_scripts/omnidcc_render_view.py"
+"integrations/houdini/omnidcc_houdini_extra.py" = "omnidcc/_houdini_scripts/omnidcc_houdini_extra.py"
 
 [tool.hatch.build.targets.sdist]
 include = [

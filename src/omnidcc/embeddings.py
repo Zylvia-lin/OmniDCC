@@ -15,6 +15,7 @@ import os
 import struct
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from collections.abc import Callable
@@ -100,6 +101,9 @@ def embed_texts(texts: list[str]) -> list[list[float]] | None:
             raw_vectors = _CUSTOM_EMBEDDER(cleaned)
         else:
             url = os.getenv("OMNIDCC_EMBEDDING_URL", "").strip()
+            parsed = urllib.parse.urlparse(url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                return None
             api_key = os.getenv("OMNIDCC_EMBEDDING_API_KEY", "").strip()
             headers = {"Content-Type": "application/json"}
             if api_key:
@@ -110,7 +114,10 @@ def embed_texts(texts: list[str]) -> list[list[float]] | None:
                 urllib.request.ProxyHandler({}), _NoRedirectHandler()
             )
             with opener.open(req, timeout=8.0) as response:
-                body = json.loads(response.read().decode("utf-8"))
+                raw = response.read(4 * 1024 * 1024 + 1)
+                if len(raw) > 4 * 1024 * 1024:
+                    return None
+                body = json.loads(raw.decode("utf-8"))
             if isinstance(body, dict) and isinstance(body.get("data"), list):
                 ordered = sorted(
                     body["data"],

@@ -403,6 +403,8 @@ class MemoryStore(Store):
             from omnidcc.embeddings import embedding_enabled, semantic_scores
 
             sem_scores: dict[str, float] = {}
+            sem_items: dict[str, str] = {}
+            scoped_by_id: dict[str, object] = {}
             if query.strip() and embedding_enabled():
                 all_scoped = db.execute(
                     f"SELECT rowid,payload,status,{conflict_expr} FROM memories WHERE "
@@ -410,8 +412,6 @@ class MemoryStore(Store):
                     + " ORDER BY rowid DESC LIMIT 200",
                     base_params,
                 ).fetchall()
-                sem_items: dict[str, str] = {}
-                scoped_by_id: dict[str, object] = {}
                 for r in all_scoped:
                     rec = json.loads(r["payload"])
                     mid = rec["memory_id"]
@@ -424,17 +424,18 @@ class MemoryStore(Store):
                             rec.get("reason", ""),
                         ]
                     )
-                sem_scores = semantic_scores(
-                    self.root,
-                    item_type="memory",
-                    software=software,
-                    query=query,
-                    items=sem_items,
-                )
-                existing_ids = {json.loads(r["payload"])["memory_id"] for r in rows}
-                for mid, sim in sem_scores.items():
-                    if sim >= 0.35 and mid not in existing_ids and mid in scoped_by_id:
-                        rows.append(scoped_by_id[mid])
+        if sem_items:
+            sem_scores = semantic_scores(
+                self.root,
+                item_type="memory",
+                software=software,
+                query=query,
+                items=sem_items,
+            )
+            existing_ids = {json.loads(r["payload"])["memory_id"] for r in rows}
+            for mid, sim in sem_scores.items():
+                if sim >= 0.35 and mid not in existing_ids and mid in scoped_by_id:
+                    rows.append(scoped_by_id[mid])
         # Relevance ranking: prioritize title/applies_when hits (fused with semantic similarity if enabled).
         if tokens and len(rows) > 1 or sem_scores:
             lex_scores: list[int] = []

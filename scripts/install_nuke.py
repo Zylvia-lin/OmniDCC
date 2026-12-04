@@ -199,6 +199,30 @@ def main() -> None:
         parser.error("Nuke端口必须独立，不能使用Houdini的18186、旧8186或原MCP默认8100、54321。")
     if Path(sys.executable).resolve() != (ROOT / ".venv/Scripts/python.exe").resolve():
         parser.error("请使用当前工程的.venv/Scripts/python.exe运行。")
+    config, menu = Path.home() / ".codex/config.toml", Path.home() / ".nuke/menu.py"
+    original = config.read_text(encoding="utf-8") if config.exists() else ""
+    parsed_config = tomllib.loads(original) if original.strip() else {}
+    shared = parsed_config.get("mcp_servers", {}).get("omnidcc-houdini", {})
+    shared_env = shared.get("env", {})
+    if args.require_shared_agent:
+        configured = shared_env.get("OMNIDCC_DATA_ROOT", "")
+        data_root_mismatch = (
+            args.data_root is not None
+            and configured
+            and Path(configured).is_absolute()
+            and configured_data_root(configured) != args.data_root.resolve()
+        )
+        if (
+            not configured
+            or not Path(configured).is_absolute()
+            or data_root_mismatch
+            or shared.get("enabled", True) is not True
+            or not Path(shared.get("command", "")).is_absolute()
+            or Path(shared.get("command", "")).resolve()
+            != (ROOT / ".venv/Scripts/python.exe").resolve()
+            or shared.get("args") != ["-m", "omnidcc"]
+        ):
+            parser.error("请先使用 Both 或 Houdini 安装当前工程的共享 Agent 入口。")
     if args.prepare:
         print(
             json.dumps(
@@ -218,24 +242,6 @@ def main() -> None:
             parser.error("请先运行 uv sync --frozen --group nuke")
         prepare_vendor(ROOT / "integrations/nuke/vendor")
         return
-    config, menu = Path.home() / ".codex/config.toml", Path.home() / ".nuke/menu.py"
-    original = config.read_text(encoding="utf-8") if config.exists() else ""
-    parsed_config = tomllib.loads(original) if original.strip() else {}
-    shared = parsed_config.get("mcp_servers", {}).get("omnidcc-houdini", {})
-    shared_env = shared.get("env", {})
-    if args.require_shared_agent:
-        configured = shared_env.get("OMNIDCC_DATA_ROOT", "")
-        if (
-            not configured
-            or not Path(configured).is_absolute()
-            or configured_data_root(configured) != (args.data_root or default_data_root()).resolve()
-            or shared.get("enabled", True) is not True
-            or not Path(shared.get("command", "")).is_absolute()
-            or Path(shared.get("command", "")).resolve()
-            != (ROOT / ".venv/Scripts/python.exe").resolve()
-            or shared.get("args") != ["-m", "omnidcc"]
-        ):
-            parser.error("请先使用 Both 或 Houdini 安装当前工程的共享 Agent 入口。")
     houdini_port = shared_env.get("HOUDINI_PORT", "18186")
     if str(args.port) == str(houdini_port):
         parser.error("Nuke端口与当前Houdini配置冲突。")

@@ -68,7 +68,7 @@ def import_toolset(params):
         with parent:
             for node in before:
                 node.setSelected(False)
-            nuke.nodePaste(str(path))
+            nuke.nodePaste(path if isinstance(path, str) else path.encode("utf-8"))
             created = [node for node in parent.nodes() if node not in before]
             if not created:
                 raise ValueError("Toolset imported no nodes")
@@ -93,7 +93,7 @@ def import_toolset(params):
     finally:
         for node, selected in selection:
             node.setSelected(selected)
-    result = {"nodes": [_describe(node) for node in created], "source_path": str(path),
+    result = {"nodes": [_describe(node) for node in created], "source_path": u"{}".format(path),
               "creation_method": "toolset"}
     if len(created) == 1:
         result.update(result["nodes"][0])
@@ -125,7 +125,7 @@ def create_node(params):
                 prev_node.setSelected(selected)
         if partial:
             raise
-        message = str(error).lower()
+        message = u"{}".format(error).lower()
         if not any(text in message for text in ("unknown command", "unknown node", "unknown class")):
             raise
         path = _toolset_path(nuke, params["node_class"], params.get("toolset_path"))
@@ -147,7 +147,7 @@ def create_node(params):
 def _node(nuke, name):
     node = nuke.toNode(name)
     if node is None:
-        raise ValueError('Node not found: {}'.format(name))
+        raise ValueError(u'Node not found: {}'.format(name))
     return node
 
 

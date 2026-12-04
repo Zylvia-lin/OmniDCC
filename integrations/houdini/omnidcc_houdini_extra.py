@@ -1,6 +1,8 @@
 """Extra Houdini MCP helpers executed on Houdini's main thread via runpy."""
 
+import glob
 import os
+import re
 
 try:
     import hou
@@ -107,13 +109,27 @@ def configure_karma(
     }
 
 
+_UDIM_PATTERN = re.compile(r"<UDIM>|%\(UDIM\)d", re.IGNORECASE)
+
+
+def _dependency_exists(expanded):
+    if not expanded:
+        return False
+    if expanded.startswith("op:"):
+        return hou.node(expanded[3:]) is not None
+    if _UDIM_PATTERN.search(expanded):
+        pattern = _UDIM_PATTERN.sub("[0-9][0-9][0-9][0-9]", expanded)
+        return bool(glob.glob(pattern))
+    return os.path.exists(expanded)
+
+
 def collect_dependencies(include_missing_only=False):
     refs = hou.fileReferences()
     items = []
     missing_count = 0
     for parm, raw_path in refs:
         expanded = hou.text.expandString(raw_path) if raw_path else ""
-        exists = bool(expanded and os.path.exists(expanded))
+        exists = _dependency_exists(expanded)
         if not exists:
             missing_count += 1
         if include_missing_only and exists:
@@ -164,8 +180,14 @@ def build_materialx_pbr(
         if input_idx >= 0:
             surface.setInput(input_idx, tex_node, 0)
         created_textures.append({"channel": channel, "node": tex_node.path(), "file": tex_path})
+    suboutput = subnet.node("suboutput1") or subnet.createNode("suboutput", "suboutput1")
+    out_idx = suboutput.inputIndex("surface") if hasattr(suboutput, "inputIndex") else 0
+    if out_idx < 0:
+        out_idx = 0
+    suboutput.setInput(out_idx, surface, 0)
     return {
         "material_path": subnet.path(),
         "surface_node": surface.path(),
+        "suboutput_node": suboutput.path(),
         "textures": created_textures,
     }

@@ -203,10 +203,15 @@ def set_hdri(renderer, node, path, color_space=""):
     if cmds.listConnections(shape + ".color", source=True, destination=False):
         raise ValueError("Dome color already connected; inspect existing network before replacing")
     texture = cmds.shadingNode("file", asTexture=True)
-    set_value(texture, "fileTextureName", path)
-    if color_space:
-        set_value(texture, "colorSpace", color_space)
-    cmds.connectAttr(texture + ".outColor", shape + ".color")
+    try:
+        set_value(texture, "fileTextureName", path)
+        if color_space:
+            set_value(texture, "colorSpace", color_space)
+        cmds.connectAttr(texture + ".outColor", shape + ".color")
+    except Exception:
+        if cmds.objExists(texture):
+            cmds.delete(texture)
+        raise
     return {"shape": shape, "texture": texture, "path": path, "attribute": "color"}
 
 

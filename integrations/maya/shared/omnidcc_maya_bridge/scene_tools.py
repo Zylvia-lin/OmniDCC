@@ -6,6 +6,19 @@ Python 2.7/3 compatible; stdlib plus maya.cmds only.
 from __future__ import print_function
 
 try:
+    _TEXT_TYPE = unicode  # noqa: F821
+except NameError:
+    _TEXT_TYPE = str
+
+
+def text_value(value):
+    if isinstance(value, _TEXT_TYPE):
+        return value
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    return _TEXT_TYPE(value)
+
+try:
     from maya import cmds
 except ImportError:  # pragma: no cover - outside Maya
     cmds = None
@@ -23,7 +36,7 @@ READ_ONLY_COMMANDS = frozenset((
 
 def _ensure_exists(node):
     if not node or not cmds.objExists(node):
-        raise ValueError("Maya node does not exist: " + str(node))
+        raise ValueError(u"Maya node does not exist: " + text_value(node))
 
 
 def _json_safe(value):
@@ -35,7 +48,7 @@ def _json_safe(value):
         if len(value) == 1 and isinstance(value[0], (list, tuple)):
             return [_json_safe(item) for item in value[0]]
         return [_json_safe(item) for item in value]
-    return str(value)
+    return text_value(value)
 
 
 def list_nodes(node_type="", pattern="*", dag_only=False, limit=200):
@@ -90,7 +103,7 @@ def set_attribute(node, attribute, value):
         raise ValueError("Maya attribute does not exist: " + plug)
     attr_type = cmds.getAttr(plug, type=True)
     if attr_type == "string":
-        cmds.setAttr(plug, str(value), type="string")
+        cmds.setAttr(plug, text_value(value), type="string")
     elif isinstance(value, (list, tuple)):
         if len(value) == 3 and attr_type in ("double3", "float3", "short3", "long3"):
             cmds.setAttr(plug, value[0], value[1], value[2], type=attr_type)
@@ -105,18 +118,18 @@ def set_attribute(node, attribute, value):
 
 def connect_attributes(source, target, force=True):
     if not cmds.objExists(source):
-        raise ValueError("Source plug does not exist: " + str(source))
+        raise ValueError(u"Source plug does not exist: " + text_value(source))
     if not cmds.objExists(target):
-        raise ValueError("Target plug does not exist: " + str(target))
+        raise ValueError(u"Target plug does not exist: " + text_value(target))
     cmds.connectAttr(source, target, force=bool(force))
     return {"connected": True, "source": source, "target": target}
 
 
 def disconnect_attributes(source, target):
     if not cmds.objExists(source):
-        raise ValueError("Source plug does not exist: " + str(source))
+        raise ValueError(u"Source plug does not exist: " + text_value(source))
     if not cmds.objExists(target):
-        raise ValueError("Target plug does not exist: " + str(target))
+        raise ValueError(u"Target plug does not exist: " + text_value(target))
     if cmds.isConnected(source, target):
         cmds.disconnectAttr(source, target)
         return {"disconnected": True, "source": source, "target": target}

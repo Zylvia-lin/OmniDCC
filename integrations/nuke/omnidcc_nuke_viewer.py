@@ -114,8 +114,9 @@ def set_viewer_state(params):
         if not _isfinite(gamma) or gamma <= 0:
             raise ValueError("Gamma must be finite and positive")
         changes["gamma"] = gamma
-    if params.get("frame") is not None:
-        changes["frame"] = int(params["frame"])
+    frame_value = int(params["frame"]) if params.get("frame") is not None else None
+    if frame_value is not None and "frame" in viewer.knobs():
+        changes["frame"] = frame_value
     if params.get("viewer_process") is not None:
         key = "viewerProcess"
         if key not in viewer.knobs() or params["viewer_process"] not in viewer[key].values():
@@ -133,6 +134,8 @@ def set_viewer_state(params):
             window.activateInput(index, secondary=secondary)
     for key, value in changes.items():
         viewer[key].setValue(value)
+    if frame_value is not None and "frame" not in changes:
+        nuke.frame(frame_value)
     if wipe_action is not None and wipe_action.action().isChecked() != params["wipe"]:
         wipe_action.invoke()
     return get_viewer_state(params)

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import sqlite3
+import threading
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
@@ -43,16 +44,17 @@ class Store:
     """Open connections per operation, allowing tools to run in worker threads."""
 
     SCHEMA_VERSION = 11
-    _verified_paths: set[tuple] = set()
+    _verified_paths: dict[tuple, tuple[int, int]] = {}
+    _verified_lock = threading.Lock()
 
-    def _schema_cache_key(self) -> tuple | None:
+    def _schema_cache_entry(self) -> tuple[tuple, tuple[int, int]] | None:
         try:
             stat = self.path.stat()
         except OSError:
             return None
         if stat.st_size == 0:
             return None
-        return (str(self.path), stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+        return (str(self.path), stat.st_dev, stat.st_ino), (stat.st_mtime_ns, stat.st_size)
 
     def __init__(self, root: Path):
         from omnidcc.config import database_path
@@ -61,15 +63,20 @@ class Store:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.path = database_path(self.root)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        cache_key = self._schema_cache_key()
-        if cache_key and cache_key in self._verified_paths:
-            return
+        entry = self._schema_cache_entry()
+        if entry:
+            cache_key, stamp = entry
+            with self._verified_lock:
+                if self._verified_paths.get(cache_key) == stamp:
+                    return
         with self.connection() as db:
             schema = db.execute("PRAGMA user_version").fetchone()[0]
             if schema == self.SCHEMA_VERSION:
-                key = self._schema_cache_key()
-                if key:
-                    self._verified_paths.add(key)
+                entry = self._schema_cache_entry()
+                if entry:
+                    cache_key, stamp = entry
+                    with self._verified_lock:
+                        self._verified_paths[cache_key] = stamp
                 return
             if schema not in tuple(range(self.SCHEMA_VERSION)):
                 raise ValueError(f"Unsupported database schema {schema}; refusing to overwrite")
@@ -77,9 +84,11 @@ class Store:
             # A concurrent initializer may have upgraded while we waited for the lock.
             schema = db.execute("PRAGMA user_version").fetchone()[0]
             if schema == self.SCHEMA_VERSION:
-                key = self._schema_cache_key()
-                if key:
-                    self._verified_paths.add(key)
+                entry = self._schema_cache_entry()
+                if entry:
+                    cache_key, stamp = entry
+                    with self._verified_lock:
+                        self._verified_paths[cache_key] = stamp
                 return
             if schema not in tuple(range(self.SCHEMA_VERSION)):
                 raise ValueError(f"Unsupported database schema {schema}; refusing to overwrite")
@@ -203,9 +212,11 @@ class Store:
                 mode_db.execute("PRAGMA journal_mode=DELETE")
         except sqlite3.OperationalError:
             pass
-        key = self._schema_cache_key()
-        if key:
-            self._verified_paths.add(key)
+        entry = self._schema_cache_entry()
+        if entry:
+            cache_key, stamp = entry
+            with self._verified_lock:
+                self._verified_paths[cache_key] = stamp
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:

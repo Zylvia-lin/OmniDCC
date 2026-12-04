@@ -168,7 +168,14 @@ class Bridge(object):
                 continue
             worker = threading.Thread(target=self.handle, args=(peer,))
             worker.daemon = True
-            worker.start()
+            try:
+                worker.start()
+            except Exception:
+                try:
+                    peer.close()
+                except Exception:
+                    pass
+                self.worker_slots.release()
 
     def stop(self):
         self.running = False

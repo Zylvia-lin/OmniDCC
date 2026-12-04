@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sys
 import threading
 import time
 import urllib.parse
@@ -221,6 +222,7 @@ def _install_csrf_guard(hwebserver_app) -> None:
         return None
 
     orig_foreign = getattr(hwebserver_app, "_foreign_request_reason", None)
+    wrapped_count = 0
     if callable(orig_foreign):
         def _guarded_foreign(request, _orig=orig_foreign):
             reason = _orig(request)
@@ -230,6 +232,7 @@ def _install_csrf_guard(hwebserver_app) -> None:
 
         with suppress(Exception):
             hwebserver_app._foreign_request_reason = _guarded_foreign
+            wrapped_count += 1
 
     reregister = getattr(hwebserver_app, "_api_function", None)
     forbidden = getattr(hwebserver_app, "_forbidden", None)
@@ -253,6 +256,7 @@ def _install_csrf_guard(hwebserver_app) -> None:
                 setattr(hwebserver_app, endpoint_name, wrapped)
                 if callable(reregister):
                     reregister("mcp")(wrapped)
+                wrapped_count += 1
 
     for attr in dir(hwebserver_app):
         fn = getattr(hwebserver_app, attr, None)
@@ -266,7 +270,14 @@ def _install_csrf_guard(hwebserver_app) -> None:
                 return _guarded
             with suppress(Exception):
                 setattr(hwebserver_app, attr, _wrap(fn))
-    hwebserver_app._omnidcc_csrf_guarded = True
+                wrapped_count += 1
+    if wrapped_count == 0:
+        print(
+            "[OmniDCC] WARNING: CSRF/token guard could not hook any hwebserver_app entrypoints",
+            file=sys.stderr,
+        )
+    else:
+        hwebserver_app._omnidcc_csrf_guarded = True
 
 
 def start(

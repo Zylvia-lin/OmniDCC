@@ -45,6 +45,13 @@ def prepare_local_data() -> Path:
     return root
 
 
+def _matches_entry(payload_text: str, entry: dict) -> bool:
+    try:
+        return summary(json.loads(payload_text)) == entry
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def load_shared_experiences(root: Path) -> None:
     entries = json.loads(SHARED_PATH.read_text(encoding="utf-8"))
     if not isinstance(entries, list) or any(
@@ -74,7 +81,7 @@ def load_shared_experiences(root: Path) -> None:
                 "json_extract(m.payload,'$.title')=? AND " + usable_sql("m"),
                 (entry["title"],),
             )
-            if not any(summary(json.loads(row["payload"])) == entry for row in existing):
+            if not any(_matches_entry(row["payload"], entry) for row in existing):
                 pending_entries.append(entry)
     if not withdraw_ids and not pending_entries:
         return
@@ -105,7 +112,7 @@ def load_shared_experiences(root: Path) -> None:
                 "json_extract(m.payload,'$.title')=? AND " + usable_sql("m"),
                 (entry["title"],),
             )
-            if any(summary(json.loads(row["payload"])) == entry for row in existing):
+            if any(_matches_entry(row["payload"], entry) for row in existing):
                 continue
             receipt = store.submit(
                 _db=db, _shared=True, project_id=SHARED_PROJECT,

@@ -9,7 +9,7 @@ from __future__ import print_function
 def _require_node(nuke, name):
     node = nuke.toNode(name) if name else None
     if node is None:
-        raise ValueError("Nuke node not found: " + str(name))
+        raise ValueError(u"Nuke node not found: {}".format(name))
     return node
 
 

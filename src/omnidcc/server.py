@@ -220,6 +220,8 @@ def get_server():
     async def live_target(context):
         bridge = upstream_server._get_bridge(context)
         info = await bridge.execute("scene.get_scene_info", {})
+        if not isinstance(info, dict) or not info.get("hip_file"):
+            raise RuntimeError("Houdini scene info missing hip_file")
         settings = {"fps": info["fps"]} if "fps" in info else {}
         return f"127.0.0.1:{bridge.port}", info["hip_file"], settings
 

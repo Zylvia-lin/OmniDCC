@@ -410,6 +410,8 @@ class TaskGates:
         with endpoint_lock(self.root, old["endpoint"]), self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             task = self._read(db, task_id)
+            if task["endpoint"] != old["endpoint"]:
+                raise ValueError("Task target changed; retry with current task state")
             self._revision(task, expected_revision)
             previous_scene_path = task["scene_path"]
             new_spec = spec.model_dump()
@@ -488,6 +490,8 @@ class TaskGates:
         with endpoint_lock(self.root, old["endpoint"]), self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             task = self._read(db, task_id)
+            if task["endpoint"] != old["endpoint"]:
+                raise ValueError("Task target changed; retry with current task state")
             self._revision(task, expected_revision)
             task["plan"] = {
                 "selected_sources": selected_sources,
@@ -549,6 +553,8 @@ class TaskGates:
         with endpoint_lock(self.root, old["endpoint"]), self.store.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             task = self._read(db, task_id)
+            if task["endpoint"] != old["endpoint"]:
+                raise ValueError("Task target changed; retry with current task state")
             self._revision(task, expected_revision)
             if question_id:
                 found = next(
@@ -868,6 +874,8 @@ class TaskGates:
         old = self.get(task_id, True)
         with endpoint_lock(self.root, old["endpoint"]):
             task = self.get(task_id, True)
+            if task["endpoint"] != old["endpoint"]:
+                raise ValueError("Task target changed; retry with current task state")
             self._revision(task, expected_revision)
             if any(not q.get("answer") for q in task["questions"]):
                 raise ValueError("Unresolved question; ask the user and save the answer")

@@ -38,6 +38,7 @@ jobs:
         run: |
           uv run --no-sync python scripts/check_houdini.py --mcp-only
           uv run --no-sync python scripts/check_nuke.py --mock
+          uv run --no-sync python -c "import omnidcc.maya.server as s; assert callable(s.main)"
       - name: Build and inspect artifacts
         run: |
           uv build --no-sources
@@ -49,8 +50,11 @@ jobs:
           wheel, = Path("dist").glob("*.whl")
           source, = Path("dist").glob("*.tar.gz")
           with zipfile.ZipFile(wheel) as archive:
-              assert "omnidcc/shared_experiences.json" in archive.namelist()
-              assert not any(name.endswith((".sqlite", ".sqlite3", ".db")) for name in archive.namelist())
+              names = archive.namelist()
+              assert "omnidcc/shared_experiences.json" in names
+              assert "omnidcc/_houdini_scripts/omnidcc_render_view.py" in names
+              assert "omnidcc/_houdini_scripts/omnidcc_houdini_extra.py" in names
+              assert not any(name.endswith((".sqlite", ".sqlite3", ".db")) for name in names)
           with tarfile.open(source) as archive:
               assert any(name.endswith("/src/omnidcc/shared_experiences.json") for name in archive.getnames())
               assert not any(name.endswith((".sqlite", ".sqlite3", ".db")) for name in archive.getnames())

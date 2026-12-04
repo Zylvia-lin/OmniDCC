@@ -35,6 +35,12 @@ RENDER_VIEW_WRITES = {
     "omnidcc_render_view_save",
     "omnidcc_render_view_stop",
 }
+OMNIDCC_SCENE_WRITES = {
+    "omnidcc_houdini_create_camera",
+    "omnidcc_houdini_configure_karma",
+    "omnidcc_houdini_build_materialx_pbr",
+    "omnidcc_houdini_flipbook",
+}
 # Preview renders read the current scene and write preview artifacts without mutating nodes.
 PREVIEW_JOBS = {
     "render_maya_frame",
@@ -42,6 +48,7 @@ PREVIEW_JOBS = {
     "render_quad_view",
     "render_sheet",
     "render_node_network",
+    "omnidcc_houdini_flipbook",
     "omnidcc_render_view_start",
     "omnidcc_render_view_save",
     "omnidcc_render_view_stop",
@@ -98,7 +105,7 @@ READ_PREFIXES = (
 
 
 def is_scene_write(name):
-    if name in RENDER_VIEW_WRITES:
+    if name in RENDER_VIEW_WRITES or name in OMNIDCC_SCENE_WRITES:
         return True
     return (
         not name.startswith("omnidcc_") and name not in INSPECTION and not name.startswith(READ_PREFIXES)
