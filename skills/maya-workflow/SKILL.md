@@ -31,13 +31,13 @@ For Maya consulting, call `omnidcc_search_memory(software="maya")` first, then r
    - **Light Inspection & Editing**: Use `list_maya_lights` / `inspect_maya_light` to retrieve true node types and readable attributes (full DAG paths); `create_maya_light` / `update_maya_light` preserve native renderer units.
    - **HDRI Binding**: `set_maya_hdri` accepts existing absolute paths only; verify the color space name first.
    - **Light Linking**: After calling `set_maya_light_link`, verify the returned links and confirm with a render.
-   - **Single-Frame Render & Visual Critique**: Call `render_maya_frame` with the same `omnidcc_task_id`, accept only a returned non-empty image file, and **run a lighting critique following `omnidcc-visual-critique` (and `references/maya_lighting_critique.md`)** covering tonal hierarchy, Key/Fill/Rim ratio, warm/cool contrast, contact shadows, and specular roughness.
+   - **Single-Frame Render & Visual Review**: Call `render_maya_frame` with the same `omnidcc_task_id`, accept only a returned non-empty image file, and **review it against the user's lighting requirements and references only, following `omnidcc-visual-critique`** (consult `references/maya_lighting_critique.md` only for criteria it covers). On `Continue Iterating`, apply the suggestions and re-render (max 3 rounds); on `Ready for User Review`, proceed to save and hand off.
    - **Disconnects & Timeouts**: Never auto-retry after a timeout or disconnect; inspect live state first, reconnect, and poll `job_id` via `get_maya_render_status`.
    - **Python Fallback**: Treat `execute_maya_python` strictly as a last resort and never use it to bypass the gate.
 4. **Save, Verify & Distill Knowledge (No Scene Archiving)**
    - Call `save_scene` to save the active scene and `verify_network` to check for unknown nodes.
    - Record milestone progress with `omnidcc_save_checkpoint(..., software="maya")`; re-verify live state before resuming and call `omnidcc_update_task` when conditions change.
-   - **Do not archive `.ma`/`.mb` files or renders into `data/`**; call `omnidcc_finish_task` with the current `revision` and a real `verification_note` including visual critique findings (`case_id` left empty).
+   - **Do not archive `.ma`/`.mb` files or renders into `data/`**; call `omnidcc_finish_task` with the current `revision` and a real `verification_note` (the review summary; `case_id` left empty), then present the render and per-criterion assessment to the user for review.
    - If reusable cross-project lighting/shader/render lessons emerge, sanitize and submit via `omnidcc-learning` (`omnidcc_submit_experience`, or `accepted` feedback + `omnidcc_finalize_learning` after user approval).
 
 ## Current Scope Boundaries

@@ -1,6 +1,8 @@
 # Maya Lighting, Shading & Rendering Aesthetic Checklist
 
-The goal of lighting critique is evaluating **dimensionality, spatial depth, physical believability, and mood**—not merely confirming "the asset is lit." Check these 6 dimensions on every `render_maya_frame` output.
+> **Usage**: Diagnostic aid for `omnidcc-visual-critique`. Consult only the sections that relate to a criterion from the user's requirements or references; do not run the full list or raise unrequested aesthetic goals as required fixes.
+
+The goal of lighting critique is evaluating **dimensionality, spatial depth, physical believability, and mood**—not merely confirming "the asset is lit." Use the dimensions below that relate to the user's lighting requirements or reference when reviewing a `render_maya_frame` output.
 
 ## 1. Value Hierarchy (Light-to-Dark Reading)
 

@@ -46,9 +46,10 @@ When the user invokes this skill to execute production work on a shot, that requ
    - If requirements, inputs, `scene_path`, port, or FPS change, call `omnidcc_update_task` (with current `revision`) first, refresh affected evidence, and update the plan; update `scene_path` before saving to a new file.
    - If ambiguities remain after investigation, call `omnidcc_task_question` to log concrete questions, ask the user in chat, and resolve only with genuine answers.
 
-5. **Verification, Visual Critique & Sign-Off (`omnidcc_finish_task`, No Scene Archiving)**
-   - Run `verify_network` with `omnidcc_task_id`; save the live `.hip` file; capture and inspect current viewport screenshots or Render View outputs with the same `omnidcc_task_id`. Check multiple frames for dynamic FX, and **run a structured critique following `omnidcc-visual-critique` (and `references/houdini_fx_critique.md`)** covering macro/meso/micro scale, silhouette, density gradients, and motion pacing.
-   - **Do not archive scenes or previews into `data/`**; call `omnidcc_finish_task` with the current `revision` and a real `verification_note` (including critique findings; leave `case_id` empty). `omnidcc_save_checkpoint` only records milestone progress and does not replace saving.
+5. **Verification, Visual Review & Hand-Off (`omnidcc_finish_task`, No Scene Archiving)**
+   - Run `verify_network` with `omnidcc_task_id`; save the live `.hip` file; capture and inspect current viewport screenshots or Render View outputs with the same `omnidcc_task_id` (frames where the requested motion is visible for dynamic FX).
+   - **Review against the user's requirements and references only, following `omnidcc-visual-critique`** (consult `references/houdini_fx_critique.md` only for criteria it covers). On `Continue Iterating`, apply the suggestions under the same task and review again (max 3 rounds); on `Ready for User Review`, hand off.
+   - **Do not archive scenes or previews into `data/`**; call `omnidcc_finish_task` with the current `revision` and a real `verification_note` (the review summary; leave `case_id` empty), then present previews and the per-criterion assessment to the user for review. `omnidcc_save_checkpoint` only records milestone progress and does not replace saving.
 
 6. **Knowledge Write-Back (with `omnidcc-learning`)**
    - Long-term user conventions → call `omnidcc_record_user_rule` promptly.

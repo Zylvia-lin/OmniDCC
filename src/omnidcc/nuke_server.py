@@ -3,8 +3,14 @@
 import argparse
 import asyncio
 import logging
+import os
+import re
+import subprocess
+import sys
 import threading
+import time
 from contextlib import suppress
+from pathlib import Path
 from types import SimpleNamespace
 
 from mcp.server.fastmcp import FastMCP
@@ -216,6 +222,87 @@ def build_server(connection: SerializedConnection, handshake: dict | None = None
         """
         return connection.select(port, pid, session_id, expected_script)
 
+    @mcp.tool()
+    def start_nuke(
+        version: str = "",
+        variant: str = "nukex",
+        script_path: str = "",
+        wait_seconds: float = 30.0,
+    ) -> dict:
+        """Launch a visible Nuke GUI window (never headless) and wait for its bridge session.
+
+        Args:
+            version: Optional version filter (e.g. '15.2'). Defaults to newest installed Nuke.
+            variant: 'nukex' (default, passes --nukex) or 'nuke'.
+            script_path: Optional .nk script path to open on launch.
+            wait_seconds: Max seconds to wait for the OmniDCC Nuke bridge to advertise.
+        """
+        exe = _find_nuke_executable(version)
+        if not exe:
+            raise FileNotFoundError(
+                f"No Nuke executable found matching version={version!r}. "
+                "Install Nuke 11.0+ or set NUKE_EXE."
+            )
+        variant_norm = (variant or "nukex").strip().lower()
+        if variant_norm not in ("nukex", "nuke"):
+            raise ValueError("variant must be 'nukex' or 'nuke'")
+        cmd = [str(exe)]
+        if variant_norm == "nukex":
+            cmd.append("--nukex")
+        if script_path:
+            cmd.append(script_path)
+
+        before = {
+            (s.get("pid"), s.get("session_id"))
+            for s in list_sessions(session_root(), connection.port, None)
+        }
+        popen_kwargs: dict = {"close_fds": True}
+        if sys.platform == "win32":
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = 1  # SW_SHOWNORMAL
+            popen_kwargs["startupinfo"] = startupinfo
+            popen_kwargs["creationflags"] = (
+                subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+            )
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        proc = subprocess.Popen(cmd, **popen_kwargs)
+        deadline = time.monotonic() + max(1.0, float(wait_seconds))
+        matched = None
+        while time.monotonic() < deadline:
+            sessions = list_sessions(session_root(), connection.port, None)
+            for sess in sessions:
+                key = (sess.get("pid"), sess.get("session_id"))
+                if sess.get("pid") == proc.pid or key not in before:
+                    matched = sess
+                    break
+            if matched:
+                break
+            if proc.poll() is not None:
+                raise RuntimeError(
+                    f"Nuke exited prematurely with code {proc.returncode} (cmd={cmd})"
+                )
+            time.sleep(0.5)
+
+        if not matched:
+            return {
+                "launched": True,
+                "connected": False,
+                "pid": proc.pid,
+                "executable": str(exe),
+                "command": cmd,
+                "warning": f"Nuke launched (pid={proc.pid}) but bridge did not appear within {wait_seconds}s; call list_nuke_sessions to connect once ready.",
+            }
+        selected = _select_advertised_session(connection, matched)
+        return {
+            "launched": True,
+            "executable": str(exe),
+            "command": cmd,
+            **selected,
+        }
+
     async def live_target(_context):
         if connection.handshake is None:
             raise RuntimeError("No Nuke session selected; call list_nuke_sessions and connect_nuke first")
@@ -246,6 +333,32 @@ def build_server(connection: SerializedConnection, handshake: dict | None = None
 
 def _select_advertised_session(connection: SerializedConnection, target: dict) -> dict:
     return connection.select(target["port"], target["pid"], target["session_id"], target["script"])
+
+
+def _find_nuke_executable(version: str = "") -> Path | None:
+    env_exe = os.environ.get("NUKE_EXE", "").strip()
+    if env_exe and Path(env_exe).is_file():
+        return Path(env_exe)
+
+    candidates: list[tuple[tuple[int, ...], Path]] = []
+    roots = [Path(r"C:\Program Files")] if sys.platform == "win32" else [Path("/usr/local"), Path("/opt")]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for entry in root.iterdir():
+            if not entry.is_dir() or not entry.name.lower().startswith("nuke"):
+                continue
+            if version and version not in entry.name:
+                continue
+            ver_nums = tuple(int(n) for n in re.findall(r"\d+", entry.name))
+            exe_pattern = "Nuke*.exe" if sys.platform == "win32" else "Nuke*"
+            for exe in entry.glob(exe_pattern):
+                if exe.is_file() and re.fullmatch(r"Nuke\d+\.\d+(\.exe)?", exe.name, re.IGNORECASE):
+                    candidates.append((ver_nums, exe))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
 
 
 def main() -> None:

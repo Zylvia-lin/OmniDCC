@@ -21,10 +21,11 @@ For Nuke consulting, call `omnidcc_search_memory(software="nuke")` first, then i
    - Call `omnidcc_prepare_task_brief(task_id=...)` to fetch `production_rules(software="nuke")` (software-specific rules—never write Houdini `$HIP` expressions into Nuke knobs), `context`, module manuals, and compositing memory in one call while recording gate credentials. Follow up on `deferred_reads`, `task_state.missing`, and `next_offset`. Pass `omnidcc_task_id` to `omnidcc_get_memory` / `omnidcc_get_user_rule` when full entries are needed.
 3. **Save Plan (Required for `production`: `omnidcc_set_task_plan`)**: `quick_tweak` unlocks local edits after reading the brief; `production` requires `method`, `applies_when`, `changes`, actually read `selected_sources` (`memory:` IDs), per-source `source_adaptations`, or a real `no_match_reason`.
 4. **Gated Execution**: Pass the same `omnidcc_task_id` to node edits, batch updates, saves, and renders. If inputs, target `.nk`, frame range, FPS, format, or color management change, call `omnidcc_update_task`, re-check evidence, and update the plan. Read-only inspection requires no gate.
-5. **Verification, Visual Critique & Sign-Off (No Script Archiving)**:
+5. **Verification, Visual Review & Hand-Off (No Script Archiving)**:
    - Call `save_script` (passing `confirm` per existing user authorization; preserve the major version and append a two-digit iteration suffix such as `v02_01.nk`).
-   - Run `find_broken_reads` with `omnidcc_task_id`, then **run multi-frame compositing diagnostics following `omnidcc-visual-critique` (and `references/nuke_comp_critique.md`)**: inspect start/mid/end frames plus transient peak frames, switch frames via `set_nuke_viewer_state`, capture via `capture_nuke_viewer` with the same `omnidcc_task_id`, inspect default exposure, black levels, highlight roll-off, Alpha/RGB edges, and grain, and reset the Viewer afterward (single A input, preserving the user's B reference).
-   - **Do not archive `.nk` scripts or previews into `data/`**; call `omnidcc_finish_task` on `omnidcc-nuke` with the current `revision` and a real `verification_note` including critique findings (`case_id` left empty).
+   - Run `find_broken_reads` with `omnidcc_task_id`, then **review against the user's requirements and references only, following `omnidcc-visual-critique`** (consult `references/nuke_comp_critique.md` only for criteria it covers): switch to the frames relevant to each criterion via `set_nuke_viewer_state`, capture via `capture_nuke_viewer` with the same `omnidcc_task_id`, compare with the user's reference (B input) where provided, use exposure/channel checks only when a criterion needs them, and reset the Viewer afterward (single A input, preserving the user's B reference).
+   - On `Continue Iterating`, apply the suggestions under the same task and review again (max 3 rounds); on `Ready for User Review`, hand off.
+   - **Do not archive `.nk` scripts or previews into `data/`**; call `omnidcc_finish_task` on `omnidcc-nuke` with the current `revision` and a real `verification_note` (the review summary; `case_id` left empty), then present previews and the per-criterion assessment to the user for review.
    - Only when the user approves and new reusable cross-project lessons were distilled, submit `accepted` feedback and `omnidcc_finalize_learning` or `omnidcc_submit_experience` via `omnidcc-learning` (stripped of drive paths and one-off shot values).
 6. **Open Questions**: Log unresolved ambiguities via `omnidcc_task_question` and ask the user in a consolidated prompt; resolve only with real answers. Always re-verify live state and update the task after restarts or resumes.
 
@@ -32,7 +33,7 @@ For Nuke consulting, call `omnidcc_search_memory(software="nuke")` first, then i
 
 1. **Multi-Session Connection (Read-Only, No Gate Required)**:
    - Call `list_nuke_sessions` for PID, port, `session_id`, and script path, then pass all fields to `connect_nuke(port, pid, session_id, expected_script)`. Default base port is `8187`; never guess across windows.
-   - No auto-launch tool is provided; if no session is available, ask the user to launch Nuke 11.0+ and open the target script first.
+   - Use `start_nuke(version="15.2", variant="nukex")` to launch a visible Nuke GUI window (never headless) when no session is running; it waits for the OmniDCC Nuke bridge and auto-connects.
    - After bridge updates, call `reload_nuke_tools` to hot-reload Nuke-side custom tool modules.
 2. **Read-Only Inspection & Node Graph Tools**:
    - Inspection: `get_script_info`, `get_node_info`, `find_nodes_by_type`, `find_broken_reads`, `get_selected_nodes`.

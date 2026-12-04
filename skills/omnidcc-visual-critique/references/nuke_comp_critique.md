@@ -1,8 +1,10 @@
 # Nuke Compositing Realism & Aesthetic Checklist
 
-80% of "fake comp" giveaways hide in dark shadows, edges, and optical mismatches that look passable at default exposure. Run the standard Viewer diagnostic pass via `set_nuke_viewer_state` + `capture_nuke_viewer` before judging any frame.
+> **Usage**: Diagnostic aid for `omnidcc-visual-critique`. Consult only the sections that relate to a criterion from the user's requirements or references; do not run the full list or raise unrequested aesthetic goals as required fixes.
 
-## 1. Standard Viewer Diagnostic Pass (Mandatory)
+80% of "fake comp" giveaways hide in dark shadows, edges, and optical mismatches that look passable at default exposure. When a criterion concerns integration, edges, or black levels, run the Viewer diagnostic pass via `set_nuke_viewer_state` + `capture_nuke_viewer` before judging it.
+
+## 1. Viewer Diagnostic Pass (for Integration / Edge / Black-Level Criteria)
 
 1. **Default Exposure (`gain=1.0, gamma=1.0, channels="rgb"`)**: Evaluate overall composition, lighting integration, and focal balance.
 2. **Shadow / Black-Level Check (`gain` boosted to `4.0–8.0` or `gamma` to `1.8–2.2`)**: Exposes CG vs. plate **black-level mismatches, shadow tint shifts (green/magenta/crushed black)**, and hidden noise.

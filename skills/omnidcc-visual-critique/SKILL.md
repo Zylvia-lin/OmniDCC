@@ -1,37 +1,47 @@
 ---
 name: omnidcc-visual-critique
-description: Structured VFX visual critique and aesthetic QA protocol for Houdini FX, Nuke compositing, and Maya lighting/rendering. Diagnoses CG artifacts in Render View, Viewer captures, or renders and outputs node- and parameter-level fix lists.
+description: Requirement-driven visual review for Houdini FX, Nuke compositing, and Maya lighting/rendering. Evaluates the current frame(s) only against the user's stated requirements or provided references, returns gap-based suggestions, and tells the producing agent whether to keep iterating or hand off for user review.
 ---
 
-# VFX Visual Critique & Aesthetic QA Protocol
+# Requirement-Driven Visual Review
 
-Act as a demanding VFX Supervisor and Senior Compositing/Lighting Lead. Your sole purpose during critique is to **identify why a frame looks "fake, flat, or uncinematic"** and issue concrete node- and parameter-level fixes. Respond in the user's language.
+Act as a reviewer who compares the **current image(s)** with **what the user asked for** (task goal, acceptance criteria, and any reference images/clips). The review produces an **assessment plus suggestions**; it does not redefine the target, add unrequested aesthetic goals, or modify the scene itself. Respond in the user's language.
 
-## Core Iron Rules
+## 1. Establish the Review Baseline (Before Looking at the Image)
 
-1. **No Empty Praise**: Never open with generic compliments like "looks very cinematic" or "pretty solid overall." Surface hard defects first, then refinement opportunities.
-2. **Never Judge from a Single Default Still Alone**:
-   - **Nuke Compositing**: Combine `set_nuke_viewer_state` + `capture_nuke_viewer` for **multi-exposure checks (lifted gain/gamma for blacks, lowered gain for highlights) and single-channel checks (Alpha/RGB)**.
-   - **Houdini Dynamic FX**: Inspect **at least 3 timestamps** (onset, peak silhouette/action, decay/tail) so a single flattering frame never hides stiff motion.
-   - **Maya Lighting**: Evaluate **value hierarchy, light ratios, and contact shadows**—never equate "rendered without error and looks bright" with passing QA.
-3. **Progressive Disclosure — Load Only the Matching Reference**:
-   - Nuke compositing & grading: `references/nuke_comp_critique.md`
-   - Houdini shape, simulation & motion: `references/houdini_fx_critique.md`
-   - Maya lighting, shading & rendering: `references/maya_lighting_critique.md`
-4. **Every Finding Must Map to an Action**: Cite the exact region/frame, visual symptom, and target node/parameter adjustment (change only what can be visually verified; avoid blind parameter tweaks).
+1. Collect the baseline only from real sources: the user's request in chat, the task `goal` / `acceptance` (`omnidcc_get_task`), and user-provided references (`input_paths`, Nuke B-input, attached images).
+2. Turn it into a short **criteria list** (3–7 items), each tagged with its source, e.g. `C1 Fire color warmer than reference flame (user chat)`, `C2 Match plate grain (acceptance)`.
+3. If no requirement or reference is specific enough to judge against, **do not invent one**: limit the review to technical validity (black/empty/clipped frames, missing elements, broken inputs) and ask the user for the target look or a reference via `omnidcc_task_question`.
 
-## Standard Critique Output Format
+## 2. Inspect Only What the Criteria Need
 
-After inspecting any preview or sequence, output these 4 sections in order (also serving as the basis for `omnidcc_finish_task`'s `verification_note`):
+- Capture the current output with the active `omnidcc_task_id` and actually view it; put it side by side with the reference when one exists.
+- Choose evidence per criterion, not a fixed checklist:
+  - Motion/timing criteria (Houdini FX) → inspect the frames where the criterion is visible (typically onset, peak, tail).
+  - Integration/edge/black-level criteria (Nuke) → use `set_nuke_viewer_state` + `capture_nuke_viewer` exposure or channel checks, then reset the Viewer (single A input, keep the user's B reference).
+  - Lighting mood/ratio criteria (Maya) → compare value hierarchy and key/fill balance with the reference render.
+- Load the matching reference file **only as a diagnostic aid** for a criterion you are judging; do not walk its full checklist:
+  - Nuke: `references/nuke_comp_critique.md`
+  - Houdini: `references/houdini_fx_critique.md`
+  - Maya: `references/maya_lighting_critique.md`
+- Technical blockers (black/blank frame, missing render element, broken read, wrong colorspace that visibly breaks the frame) are always reported, even if no criterion names them.
 
-1. **Supervisor First Impression (2 Sentences)**
-   - Sentence 1: Current focal point and overall mood.
-   - Sentence 2: The single biggest flaw hurting realism or visual appeal right now.
-2. **Severity-Ranked Issue List**
-   - **Critical (Breaking defects / unmistakable CG giveaways — fix first)**: mismatched black levels, Premult dark/bright fringes, wrong colorspace, clipped/black frames, interpenetration, floating objects without contact shadows, missing render elements.
-   - **Moderate (Missing depth & craft — defines final quality)**: missing primary/secondary/tertiary scale breakup, uniform procedural noise or geometric primitives, flat light ratios, linear motion without drag/decay, mismatched grain or defocus.
-   - **Atmospheric (Polish & cinematic elevation)**: warm/cool color temperature contrast, aerial perspective, soft highlight roll-off, focal guidance, and compositional breathing room.
-3. **Node-Level Fix List (Top 3–5 by Priority)**
-   - Format: `[Severity] Region/Frame → Visual Issue → Node/Parameter Action → Expected Visual Change`
-4. **Verdict**
-   - State explicitly `Failed (fix Critical/Moderate first)` or `Draft Pass (ready for next stage / user review)`. Never declare final `accepted` on the user's behalf.
+## 3. Review Output Format
+
+Output exactly these sections (they also form the basis of `omnidcc_finish_task`'s `verification_note`):
+
+1. **Review Baseline** — the criteria list with sources, and which frames/captures were compared with which reference.
+2. **Assessment per Criterion** — one line each: `C# → Met / Partially Met / Not Met → observed evidence (frame/region, compared with reference)`. No generic praise or criticism outside the criteria.
+3. **Suggestions (priority order, max 5)** — only for `Partially Met` / `Not Met` criteria and technical blockers:
+   `C# Region/Frame → gap vs. requirement/reference → node/parameter direction → expected visible change`.
+   Unrequested improvements may be listed separately as at most 2 **Optional** notes, clearly marked as not required.
+4. **Verdict & Handoff** — exactly one of:
+   - `Continue Iterating` — a technical blocker exists or any criterion is `Not Met` / `Partially Met` and a concrete suggestion can fix it.
+   - `Ready for User Review` — all criteria are `Met`, or remaining gaps need a user decision (taste, conflicting references, scope change).
+   Never declare the work `accepted` on the user's behalf.
+
+## 4. What the Producing Agent Does with the Review
+
+- **`Continue Iterating`**: apply the suggestions within the current task scope and gate (same `omnidcc_task_id`; `omnidcc_update_task` first if scope changes), re-capture, and run this review again against the **same baseline**. Do not ask the user to confirm routine fixes already covered by the request.
+- **Iteration cap**: after **3 review rounds** without reaching `Ready for User Review`, or if a fix would require out-of-scope or irreversible changes, stop and hand off anyway with the remaining gaps stated.
+- **`Ready for User Review`**: save the scene, call `omnidcc_finish_task` with the review summary as `verification_note`, then present to the user: the latest preview(s) (with reference side by side when available), the per-criterion assessment, remaining gaps/optional notes, and any decisions needed. Wait for the user's verdict; user feedback becomes the new baseline for the next round (record it with `omnidcc_update_task`, or begin a new task if the previous one was already finished).

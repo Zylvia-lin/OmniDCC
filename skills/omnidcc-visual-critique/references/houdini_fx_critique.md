@@ -1,6 +1,8 @@
 # Houdini FX Shape, Scale & Motion Aesthetic Checklist
 
-Error-free cooking and completed sims do not equal good FX. Always inspect **at least 3 key timestamps** (onset, peak silhouette, decay/tail) via Render View or viewport captures across these 6 dimensions.
+> **Usage**: Diagnostic aid for `omnidcc-visual-critique`. Consult only the sections that relate to a criterion from the user's requirements or references; do not run the full list or raise unrequested aesthetic goals as required fixes.
+
+Error-free cooking and completed sims do not equal good FX. For motion-related criteria, inspect the key timestamps where the criterion is visible (typically onset, peak silhouette, decay/tail) via Render View or viewport captures, using the dimensions below that apply.
 
 ## 1. Three-Tier Scale Breakup (Primary / Secondary / Tertiary)
 
