@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 
 from omnidcc.config import data_root, session_root
 from omnidcc.nuke_graph_tools import register as register_graph_tools
+from omnidcc.nuke_pipeline_tools import register as register_pipeline_tools
 from omnidcc.nuke_sessions import list_sessions
 from omnidcc.nuke_viewer_tools import register as register_viewer_tools
 from omnidcc.task_tools import install_task_gates
@@ -134,6 +135,7 @@ def build_server(connection: SerializedConnection, handshake: dict | None = None
     register_viewer_tools(mcp, connection)
     mcp.remove_tool("create_node")
     register_graph_tools(mcp, connection)
+    register_pipeline_tools(mcp, connection)
 
     @mcp.tool()
     def reload_nuke_tools() -> dict:

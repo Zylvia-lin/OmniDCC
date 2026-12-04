@@ -88,7 +88,7 @@ def is_untitled_scene(path: str) -> bool:
 
 
 VISUAL_TOOLS = {
-    "houdini": {"capture_screenshot", "render_viewport", "omnidcc_render_view_save"},
+    "houdini": {"capture_screenshot", "render_viewport", "omnidcc_render_view_save", "omnidcc_houdini_flipbook"},
     "nuke": {"capture_nuke_viewer"},
     "maya": {"render_maya_frame"},
 }

@@ -416,9 +416,12 @@ def _same_scene_path(a, b):
 
 
 def dispatch(command, params):
-    if any(not job["finished"] for job in _render_jobs.values()) and command not in {
+    from . import scene_tools
+
+    read_only = {
         "scene_info", "renderer_status", "list_lights", "inspect_light", "render_status"
-    }:
+    } | set(scene_tools.READ_ONLY_COMMANDS)
+    if any(not job["finished"] for job in _render_jobs.values()) and command not in read_only:
         raise RuntimeError("Maya render active; scene writes are blocked until native completion")
     handlers = {"renderer_status": renderer_status, "list_lights": list_lights,
                 "inspect_light": inspect_light, "create_light": create_light,
@@ -446,6 +449,8 @@ def dispatch(command, params):
         unknown = cmds.ls(type="unknown", long=True) or []
         return {"healthy": not unknown, "unknown_nodes": unknown,
                 "scope": "unknown-node structural check only; render and visual review separately"}
-    if command not in handlers:
-        raise ValueError("Unknown Maya command: " + str(command))
-    return handlers[command](**params)
+    if command in handlers:
+        return handlers[command](**params)
+    if command in scene_tools.HANDLERS:
+        return scene_tools.dispatch(command, params)
+    raise ValueError("Unknown Maya command: " + str(command))

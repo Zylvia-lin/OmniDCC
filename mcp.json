@@ -36,6 +36,25 @@
       "env": {
         "PYTHONUTF8": "1"
       }
+    },
+    "omnidcc-nuke": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${PLUGIN_ROOT}",
+        "--frozen",
+        "--no-dev",
+        "--group",
+        "nuke",
+        "omnidcc-nuke"
+      ],
+      "cwd": "${PLUGIN_ROOT}",
+      "env": {
+        "PYTHONUTF8": "1",
+        "NO_PROXY": "localhost,127.0.0.1,::1"
+      }
     }
   }
 }

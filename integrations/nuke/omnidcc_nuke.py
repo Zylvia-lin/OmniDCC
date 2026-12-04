@@ -385,10 +385,11 @@ def _session_handshake():
 def _reload_tool_modules(params):
     import omnidcc_nuke_addon as addon
 
-    for name in ("omnidcc_nuke_viewer", "omnidcc_nuke_graph"):
+    modules = ("omnidcc_nuke_viewer", "omnidcc_nuke_graph", "omnidcc_nuke_pipeline")
+    for name in modules:
         reload_module(import_module(name)).install(addon)
     return {"status": "ok", "result": {
-        "reloaded": ["omnidcc_nuke_viewer", "omnidcc_nuke_graph"],
+        "reloaded": list(modules),
         "pid": os.getpid(), "session_id": addon._omnidcc_server._omnidcc_session_id,
     }}
 
@@ -457,6 +458,7 @@ def start(port=8187, auto_port=True):
     addon._handshake_data = _session_handshake
     reload_module(import_module("omnidcc_nuke_viewer")).install(addon)
     reload_module(import_module("omnidcc_nuke_graph")).install(addon)
+    reload_module(import_module("omnidcc_nuke_pipeline")).install(addon)
     # Remove disabled commands at the Nuke TCP bridge layer as well as MCP surface.
     addon.COMMANDS.pop("execute_python", None)
     addon.COMMANDS.pop("auto_layout", None)

@@ -106,6 +106,8 @@ HOUDINI_TOOL_GROUPS: dict[str, frozenset[str]] = {
             "get_usd_composition",
             "get_usd_variants",
             "inspect_usd_layer",
+            "omnidcc_houdini_configure_karma",
+            "omnidcc_houdini_build_materialx_pbr",
         }
     ),
     "takes": frozenset(

@@ -26,7 +26,7 @@ def refresh_bridge():
     except NameError:
         from importlib import reload as reload_module
     session_id = omnidcc_maya_bridge.SESSION_ID
-    for name in ("omnidcc_maya_bridge.protocol", "omnidcc_maya_bridge.lighting", "omnidcc_maya_bridge.ui", "omnidcc_maya_bridge"):
+    for name in ("omnidcc_maya_bridge.protocol", "omnidcc_maya_bridge.scene_tools", "omnidcc_maya_bridge.lighting", "omnidcc_maya_bridge.ui", "omnidcc_maya_bridge"):
         if name in sys.modules:
             reload_module(sys.modules[name])
     omnidcc_maya_bridge.SESSION_ID = session_id

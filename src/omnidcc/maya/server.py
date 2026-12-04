@@ -6,7 +6,7 @@ import os
 import time
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 
@@ -16,7 +16,10 @@ from omnidcc.maya.client import DEFAULT_PORTS, MayaConnection, discover, validat
 from omnidcc.maya.launcher import start_maya as launch_maya
 from omnidcc.task_tools import GATE_TOOLS, install_task_gates
 from omnidcc.tool_profiles import apply_tool_profile
-from omnidcc.vfx_catalog import omnidcc_download_template_preview, omnidcc_search_published_templates
+from omnidcc.vfx_catalog import (
+    omnidcc_download_template_preview,
+    omnidcc_search_published_templates,
+)
 from omnidcc.workflow import HOST_STARTUP_INSTRUCTIONS
 
 Renderer = Literal["arnold", "redshift"]
@@ -185,6 +188,85 @@ def build_server(connection=None, ports=DEFAULT_PORTS):
     def verify_network() -> dict:
         """Structural check for unknown nodes; actual rendering/visual review is separate."""
         return connection.send("verify_network")
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def list_maya_nodes(node_type: str = "", pattern: str = "*", dag_only: bool = False, limit: int = 200) -> dict:
+        """List or search Maya scene nodes by type or wildcard pattern."""
+        return connection.send("list_nodes", {"node_type": node_type, "pattern": pattern, "dag_only": dag_only, "limit": limit})
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def get_maya_selection() -> dict:
+        """Read currently selected Maya nodes with full DAG paths and types."""
+        return connection.send("get_selection")
+
+    @mcp.tool()
+    def set_maya_selection(nodes: list[str], replace: bool = True) -> dict:
+        """Select the specified Maya nodes (empty list clears selection)."""
+        return connection.send("set_selection", {"nodes": nodes, "replace": replace})
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def get_maya_attribute(node: str, attribute: str) -> dict:
+        """Read any Maya node attribute value and native type."""
+        return connection.send("get_attribute", {"node": node, "attribute": attribute})
+
+    @mcp.tool()
+    def set_maya_attribute(node: str, attribute: str, value: Any) -> dict:
+        """Set a Maya node attribute (scalar, string, or 2/3-component vector)."""
+        return connection.send("set_attribute", {"node": node, "attribute": attribute, "value": value})
+
+    @mcp.tool()
+    def connect_maya_attributes(source: str, target: str, force: bool = True) -> dict:
+        """Connect two Maya plugs (node.attr -> node.attr)."""
+        return connection.send("connect_attributes", {"source": source, "target": target, "force": force})
+
+    @mcp.tool()
+    def disconnect_maya_attributes(source: str, target: str) -> dict:
+        """Disconnect two connected Maya plugs."""
+        return connection.send("disconnect_attributes", {"source": source, "target": target})
+
+    @mcp.tool()
+    def set_maya_transform(
+        node: str,
+        translate: list[float] | None = None,
+        rotate: list[float] | None = None,
+        scale: list[float] | None = None,
+    ) -> dict:
+        """Set translate, rotate, and/or scale on a Maya transform node."""
+        return connection.send("set_transform", {"node": node, "translate": translate, "rotate": rotate, "scale": scale})
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def list_maya_materials() -> dict:
+        """List scene materials, shading groups, and assigned member counts."""
+        return connection.send("list_materials")
+
+    @mcp.tool()
+    def create_maya_material(
+        shader_type: str,
+        name: str,
+        assign_to: list[str] | None = None,
+        parameters: dict[str, Any] | None = None,
+    ) -> dict:
+        """Create a Maya shader + shadingEngine, optionally set attributes and assign to objects."""
+        return connection.send("create_material", {"shader_type": shader_type, "name": name, "assign_to": assign_to, "parameters": parameters})
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def list_maya_cameras() -> dict:
+        """List Maya scene cameras with transform, shape, focal length, and renderable flag."""
+        return connection.send("list_cameras")
+
+    @mcp.tool(annotations={"readOnlyHint": True})
+    def get_maya_timeline() -> dict:
+        """Read current frame and playback/animation frame range in Maya."""
+        return connection.send("get_timeline")
+
+    @mcp.tool()
+    def set_maya_timeline(
+        current_frame: float | None = None,
+        start_frame: float | None = None,
+        end_frame: float | None = None,
+    ) -> dict:
+        """Set current frame and/or playback start/end range in Maya."""
+        return connection.send("set_timeline", {"current_frame": current_frame, "start_frame": start_frame, "end_frame": end_frame})
 
     async def live_target(_context):
         active = render_connection.get() or connection
