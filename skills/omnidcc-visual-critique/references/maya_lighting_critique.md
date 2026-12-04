@@ -1,8 +1,8 @@
 # Maya Lighting, Shading & Rendering Aesthetic Checklist
 
-> **Usage**: Diagnostic aid for `omnidcc-visual-critique`. Consult only the sections that relate to a criterion from the user's requirements or references; do not run the full list or raise unrequested aesthetic goals as required fixes.
+> **Usage**: Default composition, lighting, value hierarchy, and visual mood guide for `omnidcc-visual-critique` in Maya. Apply it within the user's stated direction and reference—**evaluate composition, overall visual appeal, dimensionality, and light/shadow sculpting first, never just overall brightness or exposure**. Default to reviewing a **single representative frame**; for **final delivery / full sequences (成片)**, review **3 frames (start, middle, end)**.
 
-The goal of lighting critique is evaluating **dimensionality, spatial depth, physical believability, and mood**—not merely confirming "the asset is lit." Use the dimensions below that relate to the user's lighting requirements or reference when reviewing a `render_maya_frame` output.
+The goal of lighting critique is evaluating **composition balance, overall aesthetic impact, dimensionality, spatial depth, physical believability, and mood**—not merely confirming "the asset is lit." Evaluate these dimensions on every `render_maya_frame` output within the user's target direction.
 
 ## 1. Value Hierarchy (Light-to-Dark Reading)
 

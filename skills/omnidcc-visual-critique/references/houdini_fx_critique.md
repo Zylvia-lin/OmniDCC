@@ -1,8 +1,8 @@
 # Houdini FX Shape, Scale & Motion Aesthetic Checklist
 
-> **Usage**: Diagnostic aid for `omnidcc-visual-critique`. Consult only the sections that relate to a criterion from the user's requirements or references; do not run the full list or raise unrequested aesthetic goals as required fixes.
+> **Usage**: Default FX form, composition, scale, and motion aesthetic guide for `omnidcc-visual-critique` in Houdini. Apply it within the user's stated direction and reference—**always evaluate composition, silhouette, scale breakup, and internal structure first, never just exposure or render brightness**.
 
-Error-free cooking and completed sims do not equal good FX. For motion-related criteria, inspect the key timestamps where the criterion is visible (typically onset, peak silhouette, decay/tail) via Render View or viewport captures, using the dimensions below that apply.
+Error-free cooking and completed sims do not equal good FX. **Default to inspecting a single representative frame** (hero/peak frame) for WIP and look-dev reviews; for **final delivery / full sequences (成片)**, inspect **3 frames (start, middle, end)** via Render View or viewport captures to verify onset, peak silhouette, and dissipation.
 
 ## 1. Three-Tier Scale Breakup (Primary / Secondary / Tertiary)
 

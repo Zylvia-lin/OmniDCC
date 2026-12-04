@@ -1,18 +1,29 @@
-# Nuke Compositing Realism & Aesthetic Checklist
+# Nuke Compositing Realism, Aesthetics & FX Integrity Checklist
 
-> **Usage**: Diagnostic aid for `omnidcc-visual-critique`. Consult only the sections that relate to a criterion from the user's requirements or references; do not run the full list or raise unrequested aesthetic goals as required fixes.
+> **Usage**: Default composition, aesthetic, and integration guide for `omnidcc-visual-critique` in Nuke. Apply it within the user's stated direction and reference—**always evaluate composition, overall visual appeal, and FX form integrity first, before diving into exposure and technical checks**. Default to reviewing a **single representative frame**; for **final delivery / full sequences (成片)**, review **3 frames (start, middle, end)**.
 
-80% of "fake comp" giveaways hide in dark shadows, edges, and optical mismatches that look passable at default exposure. When a criterion concerns integration, edges, or black levels, run the Viewer diagnostic pass via `set_nuke_viewer_state` + `capture_nuke_viewer` before judging it.
+## 1. Composition, Overall Aesthetics & FX Form Integrity (Check First)
 
-## 1. Viewer Diagnostic Pass (for Integration / Edge / Black-Level Criteria)
+Before touching Viewer gain/gamma, judge the shot at default exposure (`gain=1.0, gamma=1.0, channels="rgb"`) as a finished frame:
 
-1. **Default Exposure (`gain=1.0, gamma=1.0, channels="rgb"`)**: Evaluate overall composition, lighting integration, and focal balance.
-2. **Shadow / Black-Level Check (`gain` boosted to `4.0–8.0` or `gamma` to `1.8–2.2`)**: Exposes CG vs. plate **black-level mismatches, shadow tint shifts (green/magenta/crushed black)**, and hidden noise.
-3. **Highlight Check (`gain` lowered to `0.15–0.25`)**: Reveals hard highlight clipping (flat white/color blocks) and whether emissive cores preserve intensity gradients.
-4. **Single-Channel Check (`channels="alpha"`, plus `red`/`green`/`blue` as needed)**: Checks for hard/soft/dirty Alpha mattes and per-channel grain matching against the plate.
-5. Reset the Viewer to defaults (`gain=1.0, gamma=1.0, channels="rgb"`) after inspection.
+1. **Composition, Balance & Visual Flow**: Check focal placement (rule of thirds / visual balance), negative space / breathing room, border framing (no awkward cropping or heavy crowding), and whether FX trajectories/lighting guide the eye toward the hero subject rather than away from it.
+2. **Overall Visual Appeal & Mood**: Does the frame feel cohesive, cinematic, and visually appealing—or flat, muddy, oversaturated, or cheap? Compare overall contrast, palette harmony, and mood directly against the user's reference.
+3. **Focal Hierarchy**: Does the eye land immediately on the hero subject/action? Ensure secondary FX, background highlights, or heavy glows are not stealing focus or cluttering the frame.
+4. **FX Form & Detail Preservation**:
+   - Check whether compositing operations (`Glow`, `Grade`, `Blur`, `Clamp`, heavy `LightWrap`) have **destroyed FX silhouette readability, internal density structure, or fine breakup**—turning crisp smoke/fire/energy into a washed-out glowing blob.
+   - **Upstream FX Form Check**: If the shot looks bad because the **upstream FX render itself** has weak silhouette, single-frequency uniform noise, rigid geometry, or stiff motion, **call it out explicitly as an upstream FX form issue** (log via `omnidcc_report_render_issue` if applicable). Never try to mask bad FX shape with Nuke exposure or glow tweaks.
+5. **Color Harmony & Tonal Separation**: Check warm/cool balance, saturation restraint, and foreground/midground/background depth separation so the frame does not collapse into one uniform mid-tone or neon mess.
 
-## 2. 10-Point Anti-Fake Production Checklist
+## 2. Viewer Diagnostic Pass (Secondary — After Macro Aesthetics)
+
+Once overall aesthetics and FX form are assessed, run Viewer diagnostics via `set_nuke_viewer_state` + `capture_nuke_viewer` to verify integration hygiene:
+
+1. **Shadow / Black-Level Check (`gain` boosted to `4.0–8.0` or `gamma` to `1.8–2.2`)**: Exposes CG vs. plate **black-level mismatches, shadow tint shifts (green/magenta/crushed black)**, and hidden noise.
+2. **Highlight Check (`gain` lowered to `0.15–0.25`)**: Reveals hard highlight clipping (flat white/color blocks) and whether emissive cores preserve internal gradation.
+3. **Single-Channel Check (`channels="alpha"`, plus `red`/`green`/`blue` as needed)**: Checks for hard/soft/dirty Alpha mattes and per-channel grain matching against the plate.
+4. Reset the Viewer to defaults (`gain=1.0, gamma=1.0, channels="rgb"`, single A input, preserving the user's B reference) after inspection.
+
+## 3. 10-Point Anti-Fake Integration Checklist
 
 | # | Check | Typical CG Giveaway | Common Nuke Fix Direction |
 |---|---|---|---|
