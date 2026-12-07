@@ -62,7 +62,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-OmniDC
 
 ### 2. One-click install
 
-Save your current scenes and close Houdini / Nuke, then double-click **`Install-OmniDCC.bat`** in the repo root (or run `.\scripts\Install-OmniDCC.ps1` in PowerShell).
+Save your current scenes and close Houdini / Nuke, then double-click **`Install-OmniDCC.bat`** in the repo root (or run `.\scripts\Install-OmniDCC.ps1` in PowerShell). For hosts that support plugin bundles (such as Antigravity), see [Plugin Bundle Setup](public-docs/en/installation.md#plugin-bundle-setup-antigravity-etc) to configure all DCC MCP servers under the `OmniDCC` plugin.
 
 ### 3. Launch and start collaborating
 

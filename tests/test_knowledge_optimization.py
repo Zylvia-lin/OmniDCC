@@ -236,13 +236,15 @@ def test_feedback_changes_invalidate_dream_but_guide_reads_do_not(tmp_path):
 
 
 def test_check_script_and_installer_share_default_port(tmp_path, monkeypatch, capsys):
-    from test_install_codex import installer
+    root = Path(__file__).resolve().parents[1]
+    inst_spec = importlib.util.spec_from_file_location("install_houdini", root / "scripts/install_houdini.py")
+    installer = importlib.util.module_from_spec(inst_spec)
+    inst_spec.loader.exec_module(installer)
 
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
-    monkeypatch.setattr("sys.argv", ["install_codex.py", "--houdini-pref", str(tmp_path)])
+    monkeypatch.setattr("sys.argv", ["install_houdini.py", "--houdini-pref", str(tmp_path)])
     installer.main()
     assert json.loads(capsys.readouterr().out)["port"] == 18186
-    root = Path(__file__).resolve().parents[1]
     spec = importlib.util.spec_from_file_location("check_houdini_audit", root / "scripts/check_houdini.py")
     checker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checker)

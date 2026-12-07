@@ -174,6 +174,8 @@ def prepare_vendor(destination: Path) -> None:
     pending[legacy] = python27_vendor(pending[destination / "omnidcc_nuke_addon.py"])
     destination.mkdir(parents=True, exist_ok=True)
     for path, content in pending.items():
+        if path.exists() and path.read_bytes() == content:
+            continue
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
 
@@ -266,6 +268,12 @@ def main() -> None:
             data_root=data,
             local_root=local_root,
         )
+    pending_writes = {
+        path: content
+        for path, content in writes.items()
+        if not (path.exists() and path.read_text(encoding="utf-8") == content)
+    }
+    skipped_writes = [path for path in writes if path not in pending_writes]
     print(
         json.dumps(
             {
@@ -274,7 +282,8 @@ def main() -> None:
                 "apply": args.apply,
                 "prepare": args.prepare,
                 "registered_disabled": args.register_disabled,
-                "paths": [str(path) for path in writes],
+                "paths": [str(path) for path in pending_writes],
+                "skip_unchanged": [str(path) for path in skipped_writes],
             },
             ensure_ascii=False,
             indent=2,
@@ -285,12 +294,15 @@ def main() -> None:
     if not importlib.util.find_spec("nukemcp"):
         parser.error("请先运行 uv sync --frozen --group nuke")
     prepare_vendor(ROOT / "integrations/nuke/vendor")
+    if not pending_writes:
+        print("检测到 Nuke 插件与配置已安装且无更新，跳过覆盖。")
+        return
     backup = (
         Path.home() / ".omnidcc-install-backups" / datetime.now().strftime("nuke-%Y%m%d-%H%M%S-%f")
     )
     backup.mkdir(parents=True)
     snapshots = {}
-    for index, path in enumerate(writes):
+    for index, path in enumerate(pending_writes):
         saved = backup / f"{index}-{path.name}"
         snapshots[path] = saved if path.exists() else None
         if path.exists():
@@ -300,7 +312,7 @@ def main() -> None:
         encoding="utf-8",
     )
     try:
-        for path, content in writes.items():
+        for path, content in pending_writes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
     except BaseException as error:

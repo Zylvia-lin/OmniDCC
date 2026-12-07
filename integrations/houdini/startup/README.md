@@ -14,6 +14,6 @@
 `connect_houdini(port=...)` 显式切换。无需更改 Nuke 的监听端口。
 
 更新部署：`git pull --ff-only` 后，使用工程虚拟环境运行
-`scripts/install_codex.py --houdini-pref <Houdini偏好目录> --apply`；每个已安装的
+`scripts/install_houdini.py --houdini-pref <Houdini偏好目录> --apply`；每个已安装的
 Houdini 版本分别执行。端口、自定义环境和现有生产目录按安装器原规则保留。
 重启需要修复的新会话后生效；不要关闭或替换尚未保存的镜头工程。

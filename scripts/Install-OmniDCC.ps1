@@ -150,7 +150,7 @@ function Invoke-OmniDCCInstall {
     finally { $env:UV_PROJECT_ENVIRONMENT = $previousEnvironment }
     $python = Join-Path $AgentRoot '.venv/Scripts/python.exe'
     if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw '依赖同步后未找到工程 Python 环境。' }
-    $houArgs = @((Join-Path $AgentRoot 'scripts/install_codex.py'), '--houdini-pref', $HoudiniPrefDir, '--port', "$HoudiniPort")
+    $houArgs = @((Join-Path $AgentRoot 'scripts/install_houdini.py'), '--houdini-pref', $HoudiniPrefDir, '--port', "$HoudiniPort")
     $nukeArgs = @((Join-Path $AgentRoot 'scripts/install_nuke.py'), '--port', "$NukePort")
     $mayaArgs = @((Join-Path $AgentRoot 'scripts/install_maya.py'), '--modules-dir', $MayaModulesDir)
     if ($Components -eq 'Nuke') { $nukeArgs += '--require-shared-agent' }

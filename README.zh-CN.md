@@ -62,7 +62,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-OmniDC
 
 ### 2. 一键安装
 
-保存当前工程并关闭 Houdini / Nuke 后，双击根目录 **`Install-OmniDCC.bat`**（或在终端运行 `.\scripts\Install-OmniDCC.ps1`）。
+保存当前工程并关闭 Houdini / Nuke 后，双击根目录 **`Install-OmniDCC.bat`**（或在终端运行 `.\scripts\Install-OmniDCC.ps1`）。使用 Antigravity 等支持插件包的宿主时，可参考 [插件包安装方式](public-docs/一键安装.md#插件包安装方式antigravity-等宿主) 将三端 MCP 统一配置在 `OmniDCC` 插件下。
 
 ### 3. 启动并开始对话
 

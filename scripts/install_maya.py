@@ -92,19 +92,31 @@ def main():
             parser.error("Existing omnidcc_maya.mod is not managed by this installer")
     writes = {config: maya_config(original, ROOT, data, args.ports),
               module: module_content(ROOT, data, args.bridge_port)}
+    pending_writes = {
+        path: content
+        for path, content in writes.items()
+        if not (path.exists() and path.read_text(encoding="utf-8") == content)
+    }
+    skipped_writes = [path for path in writes if path not in pending_writes]
     skill = Path.home() / ".agents/skills/maya-workflow"
     skill_target = ROOT / "skills/maya-workflow"
     if os.path.lexists(skill) and skill.resolve() != skill_target.resolve():
         parser.error("Maya workflow skill path is occupied by another installation")
-    print(json.dumps({"apply": args.apply, "write": [str(p) for p in writes],
+    need_skill = not os.path.lexists(skill)
+    has_old_module = old_module.exists()
+    print(json.dumps({"apply": args.apply, "write": [str(p) for p in pending_writes],
+                      "skip_unchanged": [str(p) for p in skipped_writes],
                       "skill": str(skill),
                       "data_root": str(data), "ports": args.ports,
                       "next": "Start any Maya version normally; the shared module userSetup loads the FX bridge and menu"}, ensure_ascii=False, indent=2))
     if not args.apply:
         return
+    if not pending_writes and not need_skill and not has_old_module:
+        print("Maya module and config are already up to date; skipped.")
+        return
     backup = Path.home() / ".omnidcc-install-backups" / datetime.now().strftime("maya-%Y%m%d-%H%M%S-%f")
     backup.mkdir(parents=True)
-    touched = [*writes, old_module]
+    touched = [*pending_writes, *([old_module] if has_old_module else [])]
     snapshots = {path: path.read_bytes() if path.exists() else None for path in touched}
     for index, (path, content) in enumerate(snapshots.items()):
         if content is not None:
@@ -112,10 +124,10 @@ def main():
     (backup / "manifest.json").write_text(json.dumps([str(p) for p in touched]), encoding="utf-8")
     created_skill = False
     try:
-        if not os.path.lexists(skill):
+        if need_skill:
             install_junction(skill, skill_target)
             created_skill = True
-        for path, content in writes.items():
+        for path, content in pending_writes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_name(path.name + ".omnidcc-maya.tmp")
             try:

@@ -1,6 +1,71 @@
 # Windows One-Click Installation
 
-This installer sets up the Houdini/Nuke bridge plugins, Python environment, and global MCP/skill configuration for the current Codex user. It does not install Houdini, Nuke, or Codex itself, nor does it modify other MCP hosts automatically.
+This installer sets up the Houdini/Nuke bridge plugins, Python environment, and local MCP/workflow configuration. It does not install Houdini, Nuke, or your AI host application itself.
+
+## Plugin Bundle Setup (Antigravity, etc.)
+
+In hosts that support plugin bundles (such as Antigravity), configure OmniDCC as a single global plugin under `~/.gemini/config/plugins/omnidcc/` bundling the `houdini`, `nuke`, and `maya` MCP servers together:
+
+1. Prepare the repo `.venv` and DCC bridge plugins (via `Install-OmniDCC.bat` or `uv sync --frozen --group nuke`).
+2. Create `~/.gemini/config/plugins/omnidcc/` with two files:
+
+**`plugin.json`**:
+
+```json
+{
+  "name": "omnidcc",
+  "displayName": "OmniDCC",
+  "version": "0.1.0",
+  "description": "Unified AI production workbench for Houdini, Nuke, and Maya with persistent knowledge and optional FX Template search.",
+  "author": {
+    "name": "Zylvia-lin"
+  },
+  "repository": "https://github.com/Zylvia-lin/OmniDCC"
+}
+```
+
+**`mcp_config.json`** (replace placeholders with your local repo and cache paths):
+
+```json
+{
+  "mcpServers": {
+    "houdini": {
+      "command": "<REPO_PATH>\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "omnidcc"],
+      "env": {
+        "HOUDINI_HOST": "127.0.0.1",
+        "HOUDINI_PORT": "18186",
+        "OMNIDCC_DATA_ROOT": "<USER_HOME>\\.omnidcc\\cache",
+        "FXHOUDINIMCP_AUTO_LAYOUT": "0",
+        "NO_PROXY": "localhost,127.0.0.1,::1",
+        "PYTHONUTF8": "1"
+      }
+    },
+    "nuke": {
+      "command": "<REPO_PATH>\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "omnidcc.nuke_server", "--port", "8187"],
+      "env": {
+        "OMNIDCC_DATA_ROOT": "<USER_HOME>\\.omnidcc\\cache",
+        "PYTHONUTF8": "1"
+      }
+    },
+    "maya": {
+      "command": "<REPO_PATH>\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m", "omnidcc.maya.server",
+        "--ports", "18770", "18771", "18772", "18773", "18774",
+        "18775", "18776", "18777", "18778", "18779"
+      ],
+      "env": {
+        "OMNIDCC_DATA_ROOT": "<USER_HOME>\\.omnidcc\\cache",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+
+3. Restart your host and enable **OmniDCC** in the Plugins / Customizations panel.
 
 ## Double-Click Install
 

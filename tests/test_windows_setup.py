@@ -125,7 +125,7 @@ Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $global:OmniDC
 """,
         )
     )
-    assert not any("install_codex.py" in " ".join(call["argv"]) for call in calls)
+    assert not any("install_houdini.py" in " ".join(call["argv"]) for call in calls)
     assert calls[-1]["label"] == "安装Nuke插件"
 
 
