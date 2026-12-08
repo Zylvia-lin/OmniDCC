@@ -23,7 +23,7 @@ function Invoke-OmniDCCChecked {
 
 function Resolve-InstallerDependency {
     param([string]$Name, [string]$PackageId)
-    $found = Get-Command "$Name.exe" -CommandType Application -ErrorAction SilentlyContinue
+    $found = Get-Command "$Name.exe" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($found) { return $found.Source }
     $winget = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue
     if (-not $winget) {
@@ -34,7 +34,7 @@ function Resolve-InstallerDependency {
         '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'
     ) -Label "安装依赖 $Name" | Out-Host
     $env:Path = $env:Path + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
-    $found = Get-Command "$Name.exe" -CommandType Application -ErrorAction SilentlyContinue
+    $found = Get-Command "$Name.exe" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $found) { throw "$Name 安装后尚未出现在 PATH，请重开终端或重新双击 BAT。" }
     return $found.Source
 }
@@ -181,7 +181,7 @@ function Invoke-OmniDCCInstall {
     if ($Components -eq 'Nuke') { $nukeArgs += '--require-shared-agent' }
     if ($withMaya) { Invoke-OmniDCCChecked -Executable $python -Arguments $mayaArgs -Label '检查Maya配置' }
     if ($withHoudini) { Invoke-OmniDCCChecked -Executable $python -Arguments $houArgs -Label '检查Houdini配置' }
-    if ($withNuke) {
+    if ($withNuke -and (-not $nukeInstalled -or $ForceReinstallPlugins)) {
         Invoke-OmniDCCChecked -Executable $python -Arguments ($nukeArgs + @('--prepare')) -Label '准备Nuke桥接'
     }
     Invoke-OmniDCCChecked -Executable $python -Arguments @('-m', 'omnidcc.shared_knowledge') -Label '初始化本机缓存'

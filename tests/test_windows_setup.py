@@ -266,3 +266,32 @@ try {{ Assert-OmniDCCPortAvailable -Port {port} }} catch {{ $omnidccBlocked = $t
 Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $omnidccBlocked -Compress))
 """)
     assert result is True
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_existing_nuke_bridge_skips_prepare_unless_forced(setup_paths, force):
+    root, _, _ = setup_paths
+    menu = root / "profile/.nuke/menu.py"
+    menu.parent.mkdir(parents=True)
+    menu.write_text("# BEGIN OMNIDCC NUKE\n# END OMNIDCC NUKE\n")
+    calls = run_ps(harness(setup_paths, """
+Invoke-OmniDCCInstall @omnidccParams %s
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $global:OmniDCCTestCalls.ToArray() -Depth 5 -Compress))
+""" % ("-ForceReinstallPlugins" if force else "")))
+    labels = [call["label"] for call in calls]
+    assert ("准备Nuke桥接" in labels) is force
+    assert "安装Nuke插件" in labels
+
+
+def test_dependency_resolution_uses_first_executable():
+    result = run_ps(f"""
+. {quote(ROOT / 'scripts/Install-OmniDCC.ps1')}
+function Get-Command {{
+    param($Name, $CommandType, $ErrorAction)
+    [pscustomobject]@{{ Source='C:/first/uv.exe' }}
+    [pscustomobject]@{{ Source='C:/second/uv.exe' }}
+}}
+$resolved = Resolve-InstallerDependency -Name uv -PackageId astral-sh.uv
+Write-Output ('OMNIDCC_TEST_JSON:' + (ConvertTo-Json -InputObject $resolved -Compress))
+""")
+    assert result == "C:/first/uv.exe"

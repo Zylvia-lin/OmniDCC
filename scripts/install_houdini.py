@@ -5,13 +5,37 @@ import json
 import os
 import shutil
 import sys
+import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from omnidcc.config import DEFAULT_HOUDINI_PORT
+from omnidcc.config import DEFAULT_HOUDINI_PORT, configured_data_root, data_root
 from omnidcc.houdini_runtime import prepare_runtime, runtime_path, upstream_plugin
+from omnidcc.install_config import mcp_servers_json, replace_servers
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def houdini_config(original: str, root: Path, port: int) -> str:
+    """Register the host independently of an already installed DCC bridge."""
+    servers = tomllib.loads(original).get("mcp_servers", {})
+    roots = {
+        configured_data_root(server["env"]["OMNIDCC_DATA_ROOT"])
+        for name, server in servers.items()
+        if name in {"omnidcc-houdini", "omnidcc-nuke", "omnidcc-maya"}
+        and server.get("env", {}).get("OMNIDCC_DATA_ROOT")
+    }
+    if len(roots) > 1:
+        raise ValueError("Existing OmniDCC servers use different data roots")
+    data = next(iter(roots), data_root())
+    server = mcp_servers_json(root, data, houdini_port=port)["mcpServers"]["omnidcc-houdini"]
+    block = '[mcp_servers.omnidcc-houdini]\n'
+    block += 'command = ' + json.dumps(server["command"]) + '\n'
+    block += 'args = ' + json.dumps(server["args"]) + '\n'
+    block += 'startup_timeout_sec = 30\ntool_timeout_sec = 3600\n'
+    block += '\n[mcp_servers.omnidcc-houdini.env]\n'
+    block += ''.join(key + ' = ' + json.dumps(value) + '\n' for key, value in server["env"].items())
+    return replace_servers(original, {"omnidcc-houdini"}, block)
 
 
 def houdini_package(port: int, existing: Path | None = None) -> str:
@@ -70,33 +94,18 @@ def main() -> None:
     ]
     package = pref / "packages/omnidcc.json"
     existing_package = next((p for p in (package, *old_packages) if p.exists()), None)
-    if existing_package is not None and not args.force_reinstall:
-        print(
-            json.dumps(
-                {
-                    "root": str(ROOT),
-                    "port": args.port,
-                    "write": [],
-                    "skip_unchanged": [],
-                    "skip_existing": [str(existing_package)],
-                    "retire": [],
-                    "apply": args.apply,
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
-        )
-        if args.apply:
-            print(
-                f"检测到 Houdini MCP 插件已安装（{existing_package}），直接复用，跳过覆盖。"
-                "如需覆盖重装请传入 --force-reinstall。"
-            )
-        return
-    desired = houdini_package(args.port, existing_package)
-    unchanged = package.exists() and package.read_text(encoding="utf-8") == desired
-    pending_writes = {} if unchanged else {package: desired}
-    skipped_writes = [package] if unchanged else []
-    retire_packages = [p for p in old_packages if p.exists()]
+    reuse_plugin = existing_package is not None and not args.force_reinstall
+    config = Path.home() / ".codex/config.toml"
+    original = config.read_text(encoding="utf-8") if config.exists() else ""
+    writes = {config: houdini_config(original, ROOT, args.port)}
+    if not reuse_plugin:
+        writes[package] = houdini_package(args.port, existing_package)
+    pending_writes = {
+        path: content for path, content in writes.items()
+        if not (path.exists() and path.read_text(encoding="utf-8") == content)
+    }
+    skipped_writes = [path for path in writes if path not in pending_writes]
+    retire_packages = [] if reuse_plugin else [p for p in old_packages if p.exists()]
     print(
         json.dumps(
             {
@@ -104,6 +113,7 @@ def main() -> None:
                 "port": args.port,
                 "write": [str(p) for p in pending_writes],
                 "skip_unchanged": [str(p) for p in skipped_writes],
+                "skip_existing": [str(existing_package)] if reuse_plugin else [],
                 "retire": [str(p) for p in retire_packages],
                 "apply": args.apply,
             },
@@ -115,7 +125,8 @@ def main() -> None:
         return
     # Publish a complete immutable plugin before updating profile references.
     # Reinstalling never edits the dependency or an already-running runtime.
-    prepare_runtime(ROOT, upstream_plugin())
+    if not reuse_plugin:
+        prepare_runtime(ROOT, upstream_plugin())
     if not pending_writes and not retire_packages:
         print("检测到 Houdini 插件已安装且无更新，跳过覆盖。")
         return
