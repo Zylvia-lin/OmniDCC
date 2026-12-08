@@ -50,6 +50,12 @@
 
 ## 快速开始
 
+> [!IMPORTANT]
+> **唯一受支持的安装入口（供用户与所有 AI 助手遵守）**
+> - 安装 OmniDCC **必须且只能**通过根目录 **`Install-OmniDCC.bat`** 或执行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-OmniDCC.ps1`（建议先加 `-Plan` 预览）。
+> - **严禁绕过安装入口**：不要自行使用 `pip install`、单独 `uv sync` 代替安装，不要手动拼接/覆盖 MCP 配置，也不要手动拷贝 DCC 插件文件。
+> - **已安装的 DCC MCP 插件直接复用、不覆盖**：若本机 Houdini / Nuke / Maya 的 MCP 桥接插件已安装，安装脚本会自动检测并直接复用，不会覆盖现有插件（仅在用户明确要求并传入 `-ForceReinstallPlugins` 时才覆盖重装）。
+
 ### 1. 克隆仓库并预览安装计划
 
 ```powershell
@@ -83,6 +89,9 @@ OmniDCC 启动时使用本机已安装的版本。升级时手动更新仓库并
 关于如何从空白知识库起步，系统化完成规范注入、只读拆解、反馈提纯、Skill 复盘、Dream 整理与工具面/语义检索调优，请参阅 [训练与调优方案](public-docs/训练与调优方案.md)。
 
 ## 本地开发
+
+> [!NOTE]
+> 以下命令**仅用于本地二次开发与运行测试，不是安装方式**。安装 OmniDCC 请务必使用 [快速开始](#快速开始) 中的唯一入口。
 
 运行数据库、会话登记与生成的模块手册默认保存在项目本地 `data/` 目录（已由 `.gitignore` 忽略，不上传 Git）。每位用户默认从空白记忆库开始，按自己的制作习惯沉淀模块手册；Git 仅保留基础规范与可选的共享摘要入口（`src/omnidcc/shared_experiences.json`，默认为空）。[数据与共享说明](public-docs/使用指南.md)
 

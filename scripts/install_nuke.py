@@ -194,6 +194,11 @@ def main() -> None:
     parser.add_argument(
         "--register-disabled", action="store_true", help="预注册禁用的MCP入口，不修改Nuke启动配置"
     )
+    parser.add_argument(
+        "--force-reinstall",
+        action="store_true",
+        help="强制覆盖已安装的 Nuke MCP 启动插件配置（默认检测到已安装时直接复用，不覆盖）",
+    )
     args = parser.parse_args()
     if sum((args.prepare, args.apply, args.register_disabled)) > 1:
         parser.error("--prepare、--apply和--register-disabled只能选择一个。")
@@ -260,14 +265,22 @@ def main() -> None:
             original, ROOT, args.port, enabled=not args.register_disabled, data_root=data
         )
     }
+    skip_existing: list[Path] = []
     if not args.register_disabled:
-        writes[menu] = menu_content(
-            menu.read_text(encoding="utf-8") if menu.exists() else "",
-            ROOT,
-            args.port,
-            data_root=data,
-            local_root=local_root,
+        existing_menu = menu.read_text(encoding="utf-8") if menu.exists() else ""
+        has_existing_nuke_plugin = any(
+            begin in existing_menu for begin, _ in (*LEGACY_MARKERS, (BEGIN, END))
         )
+        if has_existing_nuke_plugin and not args.force_reinstall:
+            skip_existing.append(menu)
+        else:
+            writes[menu] = menu_content(
+                existing_menu,
+                ROOT,
+                args.port,
+                data_root=data,
+                local_root=local_root,
+            )
     pending_writes = {
         path: content
         for path, content in writes.items()
@@ -284,6 +297,7 @@ def main() -> None:
                 "registered_disabled": args.register_disabled,
                 "paths": [str(path) for path in pending_writes],
                 "skip_unchanged": [str(path) for path in skipped_writes],
+                "skip_existing": [str(path) for path in skip_existing],
             },
             ensure_ascii=False,
             indent=2,
@@ -293,7 +307,13 @@ def main() -> None:
         return
     if not importlib.util.find_spec("nukemcp"):
         parser.error("请先运行 uv sync --frozen --group nuke")
-    prepare_vendor(ROOT / "integrations/nuke/vendor")
+    if skip_existing:
+        print(
+            f"检测到 Nuke MCP 插件已安装（{menu}），直接复用，跳过覆盖。"
+            "如需覆盖重装请传入 --force-reinstall。"
+        )
+    else:
+        prepare_vendor(ROOT / "integrations/nuke/vendor")
     if not pending_writes:
         print("检测到 Nuke 插件与配置已安装且无更新，跳过覆盖。")
         return

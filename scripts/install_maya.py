@@ -70,6 +70,11 @@ def main():
     parser.add_argument("--ports", type=int, nargs="+", default=list(DEFAULT_PORTS))
     parser.add_argument("--bridge-port", type=int, help="Optional fixed port; omit for multi-session free bind")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument(
+        "--force-reinstall",
+        action="store_true",
+        help="Force overwrite existing Maya MCP module (.mod); by default existing installations are reused",
+    )
     args = parser.parse_args()
     if os.name != "nt":
         parser.error("Maya installer only supports Windows")
@@ -86,12 +91,19 @@ def main():
         parser.error("Fixed bridge port must be included in discovery ports")
     old_module = args.modules_dir / "fx_maya.mod"
     module = args.modules_dir / "omnidcc_maya.mod"
-    if module.exists():
-        headers = [line.split() for line in module.read_text(encoding="utf-8").splitlines() if line.startswith("+")]
-        if not headers or any("omnidcc_maya" not in header for header in headers):
-            parser.error("Existing omnidcc_maya.mod is not managed by this installer")
-    writes = {config: maya_config(original, ROOT, data, args.ports),
-              module: module_content(ROOT, data, args.bridge_port)}
+    existing_module = next((p for p in (module, old_module) if p.exists()), None)
+    skip_existing = []
+    writes = {config: maya_config(original, ROOT, data, args.ports)}
+    if existing_module is not None and not args.force_reinstall:
+        skip_existing.append(existing_module)
+        has_old_module = False
+    else:
+        if module.exists():
+            headers = [line.split() for line in module.read_text(encoding="utf-8").splitlines() if line.startswith("+")]
+            if not headers or any("omnidcc_maya" not in header for header in headers):
+                parser.error("Existing omnidcc_maya.mod is not managed by this installer")
+        writes[module] = module_content(ROOT, data, args.bridge_port)
+        has_old_module = old_module.exists()
     pending_writes = {
         path: content
         for path, content in writes.items()
@@ -103,14 +115,16 @@ def main():
     if os.path.lexists(skill) and skill.resolve() != skill_target.resolve():
         parser.error("Maya workflow skill path is occupied by another installation")
     need_skill = not os.path.lexists(skill)
-    has_old_module = old_module.exists()
     print(json.dumps({"apply": args.apply, "write": [str(p) for p in pending_writes],
                       "skip_unchanged": [str(p) for p in skipped_writes],
+                      "skip_existing": [str(p) for p in skip_existing],
                       "skill": str(skill),
                       "data_root": str(data), "ports": args.ports,
                       "next": "Start any Maya version normally; the shared module userSetup loads the FX bridge and menu"}, ensure_ascii=False, indent=2))
     if not args.apply:
         return
+    if skip_existing:
+        print(f"检测到 Maya MCP 模块已安装（{skip_existing[0]}），直接复用，跳过覆盖。如需覆盖重装请传入 --force-reinstall。")
     if not pending_writes and not need_skill and not has_old_module:
         print("Maya module and config are already up to date; skipped.")
         return

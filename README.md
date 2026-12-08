@@ -50,6 +50,12 @@ Primary installation targets **Windows + MCP hosts**. Prerequisites: Python 3.12
 
 ## Quick Start
 
+> [!IMPORTANT]
+> **Single Supported Installation Entrypoint (For Humans & AI Agents)**
+> - **ONLY** install OmniDCC via **`Install-OmniDCC.bat`** or `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-OmniDCC.ps1` (run with `-Plan` first to preview).
+> - **DO NOT** bypass the installer with `pip install`, standalone `uv sync`, manual MCP config edits, or manual copying of DCC bridge files.
+> - **DO NOT overwrite existing DCC MCP plugins**: If a Houdini, Nuke, or Maya MCP bridge plugin is already installed, the installer automatically detects and reuses it without overwriting (pass `-ForceReinstallPlugins` only when explicitly requested).
+
 ### 1. Clone the repository and preview the install plan
 
 ```powershell
@@ -83,6 +89,9 @@ As knowledge accumulates, run the **Dream** consolidation workflow (`omnidcc_dre
 For a structured roadmap on seeding production rules, read-only scene breakdowns, feedback distillation, skill reviews, Dream consolidation, and tool-surface/embedding tuning, see the [Training & Tuning Guide](public-docs/en/training-and-tuning.md).
 
 ## Local Development
+
+> [!NOTE]
+> The commands below are **for local development and running tests only—NOT an installation method**. To install OmniDCC, always use the single entrypoint in [Quick Start](#quick-start).
 
 The runtime SQLite database, session files, and generated module manuals live locally in `data/` (gitignored). Each user starts from an empty personal knowledge base and builds their own module manuals over time; Git tracks only baseline rules and optional reviewed summaries (`src/omnidcc/shared_experiences.json`, empty by default). See [Usage Guide](public-docs/en/usage-guide.md).
 

@@ -48,6 +48,11 @@ def main() -> None:
     parser.add_argument("--houdini-pref", type=Path, required=True)
     parser.add_argument("--port", type=int, default=DEFAULT_HOUDINI_PORT)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument(
+        "--force-reinstall",
+        action="store_true",
+        help="强制覆盖已安装的 Houdini MCP 插件配置（默认检测到已安装时直接复用，不覆盖）",
+    )
     args = parser.parse_args()
     if os.name != "nt":
         parser.error("此安装器当前只支持 Windows。")
@@ -65,6 +70,28 @@ def main() -> None:
     ]
     package = pref / "packages/omnidcc.json"
     existing_package = next((p for p in (package, *old_packages) if p.exists()), None)
+    if existing_package is not None and not args.force_reinstall:
+        print(
+            json.dumps(
+                {
+                    "root": str(ROOT),
+                    "port": args.port,
+                    "write": [],
+                    "skip_unchanged": [],
+                    "skip_existing": [str(existing_package)],
+                    "retire": [],
+                    "apply": args.apply,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        if args.apply:
+            print(
+                f"检测到 Houdini MCP 插件已安装（{existing_package}），直接复用，跳过覆盖。"
+                "如需覆盖重装请传入 --force-reinstall。"
+            )
+        return
     desired = houdini_package(args.port, existing_package)
     unchanged = package.exists() and package.read_text(encoding="utf-8") == desired
     pending_writes = {} if unchanged else {package: desired}

@@ -6,6 +6,7 @@ param(
     [string]$MayaModulesDir,
     [ValidateRange(1, 65535)][int]$HoudiniPort = 18186,
     [ValidateRange(1, 65535)][int]$NukePort = 8187,
+    [switch]$ForceReinstallPlugins,
     [switch]$Plan
 )
 
@@ -91,6 +92,7 @@ function Invoke-OmniDCCInstall {
         [ValidateRange(1, 65535)][int]$HoudiniPort = 18186,
         [ValidateRange(1, 65535)][int]$NukePort = 8187,
         [string]$UserProfileRoot = [Environment]::GetFolderPath('UserProfile'),
+        [switch]$ForceReinstallPlugins,
         [switch]$Plan
     )
     $AgentRoot = (Resolve-Path -LiteralPath $AgentRoot -ErrorAction Stop).Path
@@ -125,11 +127,29 @@ function Invoke-OmniDCCInstall {
         if ($NukePort -in @(8100, 8186, 18186, 54321) -or $NukePort -eq $HoudiniPort) { throw 'Nuke 端口必须与 Houdini、原版 8100 和 54321 不同。' }
     }
     Write-Host "工程：$AgentRoot`n组件：$Components`n本机数据：$(Join-Path $AgentRoot 'data')"
-    if ($withHoudini) { Write-Host "Houdini 偏好：$HoudiniPrefDir；端口：$HoudiniPort" }
-    if ($withNuke) { Write-Host "Nuke：$NukeExe；端口：$NukePort" }
+    if ($withHoudini) {
+        $houInstalled = @('omnidcc.json', 'fxhoudinimcp.json', 'fx-agent.json') |
+            ForEach-Object { Join-Path $HoudiniPrefDir "packages/$_" } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+            Select-Object -First 1
+        $houStatus = if ($houInstalled -and -not $ForceReinstallPlugins) { '（已安装插件，将直接复用不覆盖）' } else { '' }
+        Write-Host "Houdini 偏好：$HoudiniPrefDir；端口：$HoudiniPort$houStatus"
+    }
+    if ($withNuke) {
+        $nukeMenuPath = Join-Path $UserProfileRoot '.nuke/menu.py'
+        $nukeInstalled = (Test-Path -LiteralPath $nukeMenuPath -PathType Leaf) -and
+            (Select-String -LiteralPath $nukeMenuPath -Pattern '# BEGIN (OMNIDCC|FX AGENT) NUKE' -Quiet)
+        $nukeStatus = if ($nukeInstalled -and -not $ForceReinstallPlugins) { '（已安装插件，将直接复用不覆盖）' } else { '' }
+        Write-Host "Nuke：$NukeExe；端口：$NukePort$nukeStatus"
+    }
     if ($withMaya) {
+        $mayaInstalled = @('omnidcc_maya.mod', 'fx_maya.mod') |
+            ForEach-Object { Join-Path $MayaModulesDir $_ } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+            Select-Object -First 1
+        $mayaReuseNote = if ($mayaInstalled -and -not $ForceReinstallPlugins) { '（已安装模块，将直接复用不覆盖）' } else { '' }
         $mayaNote = if ($autoMaya) { '（检测到已安装 Maya，自动一并更新）' } else { '' }
-        Write-Host "Maya 模块：$MayaModulesDir；默认端口：18770-18789$mayaNote"
+        Write-Host "Maya 模块：$MayaModulesDir；默认端口：18770-18789$mayaReuseNote$mayaNote"
     }
     if ($Plan) {
         Write-Host '仅预览：未安装依赖、未修改配置。实际安装前会检查端口。'
@@ -153,6 +173,11 @@ function Invoke-OmniDCCInstall {
     $houArgs = @((Join-Path $AgentRoot 'scripts/install_houdini.py'), '--houdini-pref', $HoudiniPrefDir, '--port', "$HoudiniPort")
     $nukeArgs = @((Join-Path $AgentRoot 'scripts/install_nuke.py'), '--port', "$NukePort")
     $mayaArgs = @((Join-Path $AgentRoot 'scripts/install_maya.py'), '--modules-dir', $MayaModulesDir)
+    if ($ForceReinstallPlugins) {
+        $houArgs += '--force-reinstall'
+        $nukeArgs += '--force-reinstall'
+        $mayaArgs += '--force-reinstall'
+    }
     if ($Components -eq 'Nuke') { $nukeArgs += '--require-shared-agent' }
     if ($withMaya) { Invoke-OmniDCCChecked -Executable $python -Arguments $mayaArgs -Label '检查Maya配置' }
     if ($withHoudini) { Invoke-OmniDCCChecked -Executable $python -Arguments $houArgs -Label '检查Houdini配置' }
