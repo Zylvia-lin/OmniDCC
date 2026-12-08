@@ -191,18 +191,19 @@ async def test_phase2_quick_tweak_allows_local_edits_and_enforces_hard_rails(tmp
 
 
 def test_phase3_visual_critique_skill_and_baselines_synced(tmp_path):
-    critique_dir = ROOT / "skills/omnidcc-visual-critique"
-    assert (critique_dir / "SKILL.md").is_file()
+    unified_dir = ROOT / "skills/omnidcc"
+    assert (unified_dir / "SKILL.md").is_file()
+    assert (unified_dir / "references/omnidcc-visual-critique.md").is_file()
     for ref in (
         "nuke_comp_critique.md",
         "houdini_fx_critique.md",
         "maya_lighting_critique.md",
     ):
-        assert (critique_dir / "references" / ref).is_file()
+        assert (unified_dir / "references/visual-critique" / ref).is_file()
 
-    # Workflow skills reference visual critique, brief aggregation, and quick_tweak.
+    # Workflow references mention visual critique, brief aggregation, and quick_tweak.
     for wf in ("houdini-workflow", "nuke-workflow", "maya-workflow"):
-        text = (ROOT / "skills" / wf / "SKILL.md").read_text(encoding="utf-8")
+        text = (unified_dir / "references" / f"{wf}.md").read_text(encoding="utf-8")
         assert "omnidcc-visual-critique" in text
         assert "omnidcc_prepare_task_brief" in text
         assert "quick_tweak" in text
@@ -211,8 +212,9 @@ def test_phase3_visual_critique_skill_and_baselines_synced(tmp_path):
     result = sync_baselines(data)
     project_snap = next(s for s in result["snapshots"] if s["source"] == "omnidcc")
     folder = data / project_snap["relative_path"]
-    assert (folder / "skills/omnidcc-visual-critique/SKILL.md").is_file()
-    assert (folder / "skills/omnidcc-visual-critique/references/nuke_comp_critique.md").is_file()
+    assert (folder / "skills/omnidcc/SKILL.md").is_file()
+    assert (folder / "skills/omnidcc/references/omnidcc-visual-critique.md").is_file()
+    assert (folder / "skills/omnidcc/references/visual-critique/nuke_comp_critique.md").is_file()
     assert validate_baselines(data)["valid"] is True
 
 

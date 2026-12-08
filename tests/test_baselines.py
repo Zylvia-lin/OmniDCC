@@ -26,7 +26,8 @@ def test_rules_are_copied_to_data_with_version_hashes_and_licenses(tmp_path):
     assert manifest["version"] == "2.25.0"
     assert all(len(f["sha256"]) == 64 for f in manifest["files"])
     local = next(s for s in snapshots if s["source"] == "omnidcc")
-    assert (root / local["relative_path"] / "skills/nuke-workflow/SKILL.md").is_file()
+    assert (root / local["relative_path"] / "skills/omnidcc/SKILL.md").is_file()
+    assert (root / local["relative_path"] / "skills/omnidcc/references/nuke-workflow.md").is_file()
     assert "学习补充" in (root / "modules/global/houdini/README.md").read_text(encoding="utf-8")
     assert validate_baselines(root)["valid"]
     assert not (root / "memory.sqlite3").exists(), "Snapshotting rules does not upgrade user memory"

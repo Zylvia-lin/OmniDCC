@@ -305,7 +305,7 @@ def write_baseline_indexes(root: Path) -> None:
                     f"  [Pyro原始规范]({target}/markdown/workflows/pyro.md)；其他模块见当前规范目录。"
                 ]
             else:
-                lines += [f"  [{software}工作流]({target}/skills/{software}-workflow/SKILL.md)。"]
+                lines += [f"  [{software}工作流]({target}/skills/omnidcc/references/{software}-workflow.md)。"]
         lines += [
             "",
             "## 个人学习补充",
@@ -357,24 +357,14 @@ def _sync_baselines(root: Path) -> dict:
         raise ValueError("Installed upstream baseline or license files are incomplete")
     sources = [("fxhoudinimcp", package.version, upstream + licenses)]
     project = Path(__file__).resolve().parents[2]
-    skill_names = (
-        "houdini-workflow",
-        "omnidcc-learning",
-        "nuke-workflow",
-        "maya-workflow",
-        "omnidcc-visual-critique",
-    )
-    skills = [
-        (project / "skills" / name / "SKILL.md", f"skills/{name}/SKILL.md")
-        for name in skill_names
-    ]
+    unified_skill = project / "skills/omnidcc/SKILL.md"
+    skills = [(unified_skill, "skills/omnidcc/SKILL.md")]
+    refs_dir = project / "skills/omnidcc/references"
     skill_refs = [
         (ref, "skills/" + ref.relative_to(project / "skills").as_posix())
-        for name in skill_names
-        if (project / "skills" / name / "references").is_dir()
-        for ref in sorted((project / "skills" / name / "references").rglob("*.md"))
+        for ref in (sorted(refs_dir.rglob("*.md")) if refs_dir.is_dir() else [])
     ]
-    if all(path.is_file() for path, _ in skills):
+    if unified_skill.is_file():
         sources.append(("omnidcc", __version__, skills + skill_refs))
     base = contained(root, "baselines")
     if base != root / "baselines":

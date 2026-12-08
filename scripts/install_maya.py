@@ -110,10 +110,10 @@ def main():
         if not (path.exists() and path.read_text(encoding="utf-8") == content)
     }
     skipped_writes = [path for path in writes if path not in pending_writes]
-    skill = Path.home() / ".agents/skills/maya-workflow"
-    skill_target = ROOT / "skills/maya-workflow"
+    skill = Path.home() / ".agents/skills/omnidcc"
+    skill_target = ROOT / "skills/omnidcc"
     if os.path.lexists(skill) and skill.resolve() != skill_target.resolve():
-        parser.error("Maya workflow skill path is occupied by another installation")
+        parser.error("OmniDCC skill path is occupied by another installation")
     need_skill = not os.path.lexists(skill)
     print(json.dumps({"apply": args.apply, "write": [str(p) for p in pending_writes],
                       "skip_unchanged": [str(p) for p in skipped_writes],

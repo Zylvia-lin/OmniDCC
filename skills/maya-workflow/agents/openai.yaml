@@ -1,4 +1,0 @@
-interface:
-  display_name: "Maya Workflow"
-  short_description: "Arnold/Redshift lighting, single-frame rendering, and shared knowledge distillation in a bound Maya session"
-  default_prompt: "Use $maya-workflow to verify the Maya session and active renderer state first, then execute lighting and rendering under shared knowledge and task gates."

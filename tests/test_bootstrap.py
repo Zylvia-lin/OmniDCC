@@ -70,7 +70,8 @@ def test_plugin_uses_local_project_and_a_bundled_skill():
     assert server["type"] == "stdio"
     assert "${PLUGIN_ROOT}" in server["args"]
     assert "--frozen" in server["args"]
-    assert (ROOT / "skills/houdini-workflow/SKILL.md").is_file()
+    assert (ROOT / "skills/omnidcc/SKILL.md").is_file()
+    assert (ROOT / "skills/omnidcc/references/houdini-workflow.md").is_file()
 
 
 def test_data_root_is_explicit_and_independent_of_working_directory(tmp_path, monkeypatch):
