@@ -26,6 +26,7 @@ GATE_TOOLS = {
     "omnidcc_update_task",
     "omnidcc_set_task_plan",
     "omnidcc_task_question",
+    "omnidcc_record_visual_review",
     "omnidcc_finish_task",
 }
 BRIEF_TOOLS = {"omnidcc_prepare_task_brief"}
@@ -198,13 +199,49 @@ def install_task_gates(mcp, software, root_provider, live_target):
         )
 
     @mcp.tool()
+    async def omnidcc_record_visual_review(
+        task_id: str,
+        expected_revision: int,
+        composition_rating: str,
+        fx_form_rating: str,
+        lighting_color_rating: str,
+        technical_rating: str,
+        summary: str,
+        verdict: str,
+        review_mode: str = "single_frame",
+        suggestions: list[str] | None = None,
+        independent_reviewer: bool = True,
+    ) -> dict:
+        """Record structured visual review for the current preview(s) of a production task.
+
+        Required before omnidcc_finish_task for production tasks (not needed for Q&A or read-only inspection).
+        Prioritize composition, overall aesthetics, and FX form before lighting/color and exposure/technical checks.
+        Ratings: Strong | Acceptable | Weak. Verdict: Continue Iterating | Ready for User Review.
+        """
+        return await asyncio.to_thread(
+            TaskGates(root_provider()).record_visual_review,
+            task_id,
+            expected_revision,
+            review_mode=review_mode,
+            composition_rating=composition_rating,
+            fx_form_rating=fx_form_rating,
+            lighting_color_rating=lighting_color_rating,
+            technical_rating=technical_rating,
+            summary=summary,
+            verdict=verdict,
+            suggestions=suggestions,
+            independent_reviewer=independent_reviewer,
+        )
+
+    @mcp.tool()
     async def omnidcc_finish_task(
         task_id: str, expected_revision: int, verification_note: str, case_id: str = ""
     ) -> dict:
-        """Verify current save and structural check for the target scene.
+        """Verify current save, structural check, and visual review for the target scene.
 
         No project file archive is required in text-only mode (case_id is optional).
-        Capture a current preview with omnidcc_task_id before finishing. The
+        Capture a current preview with omnidcc_task_id and, for production tasks, record a
+        structured review via omnidcc_record_visual_review before finishing. The
         verification_note must describe actually viewed results; user acceptance
         remains a separate requirement.
         """

@@ -174,7 +174,18 @@ async def test_text_only_production_task_and_learning_without_case_archive(tmp_p
     gates.observe(tid, "verify_network", {}, {"healthy": True})
     for frame in (101, 125, 150):
         record_preview(gates, tid, frame)
-    finished = gates.finish(tid, planned["revision"], "", "已查看 101/125/150 三帧，光丝层次清晰")
+    reviewed = gates.record_visual_review(
+        tid,
+        planned["revision"],
+        review_mode="final_3_frame",
+        composition_rating="Strong",
+        fx_form_rating="Strong",
+        lighting_color_rating="Acceptable",
+        technical_rating="Acceptable",
+        summary="101/125/150 三帧光丝层次清晰、构图均衡",
+        verdict="Ready for User Review",
+    )
+    finished = gates.finish(tid, reviewed["revision"], "", "已查看 101/125/150 三帧，光丝层次清晰")
     assert finished["state"] == "verified"
     assert finished["case_id"] == ""
 

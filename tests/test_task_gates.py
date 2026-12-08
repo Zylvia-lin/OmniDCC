@@ -229,6 +229,18 @@ def test_completion_requires_saved_current_scene_and_verification(tmp_path, reco
     with pytest.raises(ValueError, match="preview image"):
         gates.finish(task["task_id"], task["revision"], "", "ok")
     record_preview(gates, task["task_id"])
+    with pytest.raises(ValueError, match="visual review"):
+        gates.finish(task["task_id"], task["revision"], "", "未审片不能结束")
+    task = gates.record_visual_review(
+        task["task_id"],
+        task["revision"],
+        composition_rating="Acceptable",
+        fx_form_rating="Acceptable",
+        lighting_color_rating="Acceptable",
+        technical_rating="Acceptable",
+        summary="主体构图清晰，粒子贴合角色且运动连续",
+        verdict="Ready for User Review",
+    )
     done = gates.finish(
         task["task_id"], task["revision"], "", "已查看预览，贴合且运动连续"
     )
@@ -571,6 +583,19 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
     frames.append(125)
     await mcp.call_tool("capture_screenshot", scope)
     task = await call(
+        "omnidcc_record_visual_review",
+        {
+            "task_id": task["task_id"],
+            "expected_revision": task["revision"],
+            "composition_rating": "Strong",
+            "fx_form_rating": "Acceptable",
+            "lighting_color_rating": "Acceptable",
+            "technical_rating": "Acceptable",
+            "summary": "构图聚焦主体，101/125 帧粒子形态连贯",
+            "verdict": "Ready for User Review",
+        },
+    )
+    task = await call(
         "omnidcc_finish_task",
         {
             "task_id": task["task_id"],
@@ -626,3 +651,63 @@ async def test_full_mcp_journey_and_acceptance_revoke_after_edit(tmp_path, monke
     await call("omnidcc_record_feedback", {"feedback": feedback | {"outcome": "failed", "expected_revision": 1}})
     assert memory.get(verified["memory_id"], "p")["status"] == "needs_review"
     assert not memory.search(query=lesson["title"], software="houdini", module="particles")["items"]
+
+
+def test_production_visual_review_gate_enforces_critique_and_iteration(tmp_path, record_preview):
+    gates, task = ready(tmp_path)
+    Path(task["scene_path"]).write_bytes(b"saved scene")
+    gates.observe(task["task_id"], "save_scene", {}, {"success": True})
+    gates.observe(task["task_id"], "verify_network", {}, {"valid": True})
+    record_preview(gates, task["task_id"])
+
+    # Cannot mark Ready for User Review when FX form is Weak before round 3.
+    with pytest.raises(ValueError, match="Continue Iterating"):
+        gates.record_visual_review(
+            task["task_id"],
+            task["revision"],
+            composition_rating="Acceptable",
+            fx_form_rating="Weak",
+            lighting_color_rating="Acceptable",
+            technical_rating="Acceptable",
+            summary="粒子形态过于均匀，缺乏大中小层次",
+            verdict="Ready for User Review",
+        )
+
+    # Round 1: Continue Iterating blocks finish.
+    task = gates.record_visual_review(
+        task["task_id"],
+        task["revision"],
+        composition_rating="Acceptable",
+        fx_form_rating="Weak",
+        lighting_color_rating="Acceptable",
+        technical_rating="Acceptable",
+        summary="粒子形态过于均匀，缺乏大中小层次",
+        verdict="Continue Iterating",
+        suggestions=["[Priority: Form] 增加三级尺度破碎"],
+    )
+    assert task["visual_reviews_count"] == 1
+    with pytest.raises(ValueError, match="Continue Iterating"):
+        gates.finish(task["task_id"], task["revision"], "", "尝试跳过迭代")
+
+    # Editing scene invalidates previous visual review.
+    gates.edit(task["task_id"])
+    gates.observe(task["task_id"], "save_scene", {}, {"success": True})
+    gates.observe(task["task_id"], "verify_network", {}, {"valid": True})
+    record_preview(gates, task["task_id"])
+    with pytest.raises(ValueError, match="visual review"):
+        gates.finish(task["task_id"], task["revision"], "", "编辑后未重新审片")
+
+    # Round 2: Ready for User Review unblocks finish.
+    task = gates.record_visual_review(
+        task["task_id"],
+        task["revision"],
+        composition_rating="Strong",
+        fx_form_rating="Acceptable",
+        lighting_color_rating="Acceptable",
+        technical_rating="Acceptable",
+        summary="增加尺度破碎后轮廓层次清晰，构图聚焦主体",
+        verdict="Ready for User Review",
+    )
+    done = gates.finish(task["task_id"], task["revision"], "", "两轮审片通过")
+    assert done["state"] == "verified"
+    assert done["visual_reviews_count"] == 2

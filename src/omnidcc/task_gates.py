@@ -38,6 +38,10 @@ class TaskSpec(BaseModel):
 
 
 QUICK_TWEAK_MAX_EDITS = 15
+MAX_VISUAL_REVIEW_ROUNDS = 3
+VISUAL_REVIEW_RATINGS = frozenset({"Strong", "Acceptable", "Weak"})
+VISUAL_REVIEW_MODES = frozenset({"single_frame", "final_3_frame"})
+VISUAL_REVIEW_VERDICTS = frozenset({"Continue Iterating", "Ready for User Review"})
 HEAVY_BUILD_TOOLS = frozenset(
     {
         "setup_pyro_sim",
@@ -381,6 +385,8 @@ class TaskGates:
         return missing
 
     def _summary(self, task):
+        reviews = task.get("visual_reviews") or []
+        latest_review = reviews[-1] if reviews else None
         return {
             k: task[k]
             for k in (
@@ -398,6 +404,17 @@ class TaskGates:
             "open_questions": sum(not q.get("answer") for q in task["questions"]),
             "edit_seq": task["edit_seq"],
             "case_id": task["case_id"],
+            "visual_reviews_count": len(reviews),
+            "latest_visual_review": (
+                {
+                    "round": latest_review["round"],
+                    "seq": latest_review["seq"],
+                    "verdict": latest_review["verdict"],
+                    "review_mode": latest_review["review_mode"],
+                }
+                if latest_review
+                else None
+            ),
         }
 
     @staticmethod
@@ -860,6 +877,92 @@ class TaskGates:
                 task.update(state="ready", case_id="", verified_seq=-1)
             self._write(db, task)
 
+    @staticmethod
+    def _current_previews(task):
+        images = []
+        for receipt in task["receipts"].values():
+            if receipt["seq"] != task["edit_seq"]:
+                continue
+            for image in receipt.get("visual", []):
+                with suppress(OSError, ValueError):
+                    stat = Path(image["path"]).stat()
+                    if (stat.st_size, stat.st_mtime_ns) == (image["size"], image["modified"]):
+                        images.append(image)
+        return images
+
+    def record_visual_review(
+        self,
+        task_id,
+        expected_revision,
+        *,
+        review_mode="single_frame",
+        composition_rating,
+        fx_form_rating,
+        lighting_color_rating,
+        technical_rating,
+        summary,
+        verdict,
+        suggestions=None,
+        independent_reviewer=True,
+    ):
+        if review_mode not in VISUAL_REVIEW_MODES:
+            raise ValueError(f"review_mode must be one of {sorted(VISUAL_REVIEW_MODES)}")
+        for field_name, rating in (
+            ("composition_rating", composition_rating),
+            ("fx_form_rating", fx_form_rating),
+            ("lighting_color_rating", lighting_color_rating),
+            ("technical_rating", technical_rating),
+        ):
+            if rating not in VISUAL_REVIEW_RATINGS:
+                raise ValueError(f"{field_name} must be one of {sorted(VISUAL_REVIEW_RATINGS)}")
+        if verdict not in VISUAL_REVIEW_VERDICTS:
+            raise ValueError(f"verdict must be one of {sorted(VISUAL_REVIEW_VERDICTS)}")
+        clean_summary = str(summary or "").strip()
+        if not clean_summary:
+            raise ValueError("Visual review summary with concrete observations is required")
+        clean_suggestions = [str(s).strip() for s in (suggestions or []) if str(s).strip()][:5]
+
+        old = self.get(task_id, True)
+        with endpoint_lock(self.root, old["endpoint"]), self.store.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            task = self._read(db, task_id)
+            if task["endpoint"] != old["endpoint"]:
+                raise ValueError("Task target changed; retry with current task state")
+            self._revision(task, expected_revision)
+            images = self._current_previews(task)
+            if not images:
+                raise ValueError("Visual review requires a task-scoped preview image after the last edit")
+            reviews = list(task.get("visual_reviews") or [])
+            round_num = len(reviews) + 1
+            if (
+                verdict == "Ready for User Review"
+                and (composition_rating == "Weak" or fx_form_rating == "Weak")
+                and round_num < MAX_VISUAL_REVIEW_ROUNDS
+            ):
+                raise ValueError(
+                    "Cannot mark Ready for User Review while composition_rating or fx_form_rating is Weak "
+                    f"(round {round_num}/{MAX_VISUAL_REVIEW_ROUNDS}); set verdict to Continue Iterating"
+                )
+            record = {
+                "round": round_num,
+                "seq": task["edit_seq"],
+                "review_mode": review_mode,
+                "composition_rating": composition_rating,
+                "fx_form_rating": fx_form_rating,
+                "lighting_color_rating": lighting_color_rating,
+                "technical_rating": technical_rating,
+                "summary": clean_summary[:3000],
+                "verdict": verdict,
+                "suggestions": clean_suggestions,
+                "independent_reviewer": bool(independent_reviewer),
+                "previews": images,
+            }
+            reviews.append(record)
+            task["visual_reviews"] = reviews
+            task["revision"] = task["revision"] + 1
+            self._write(db, task)
+        return self._summary(task)
+
     def finish(
         self,
         task_id,
@@ -894,17 +997,21 @@ class TaskGates:
                 raise ValueError("Current scene must be saved after the last edit")
             if task["verified_seq"] != task["edit_seq"]:
                 raise ValueError("Current scene requires actual structural verification")
-            images = []
-            for receipt in task["receipts"].values():
-                if receipt["seq"] != task["edit_seq"]:
-                    continue
-                for image in receipt.get("visual", []):
-                    with suppress(OSError, ValueError):
-                        stat = Path(image["path"]).stat()
-                        if (stat.st_size, stat.st_mtime_ns) == (image["size"], image["modified"]):
-                            images.append(image)
+            images = self._current_previews(task)
             if not images:
                 raise ValueError("Current scene requires a task-scoped preview image after the last edit")
+            if task["kind"] == "production":
+                reviews = task.get("visual_reviews") or []
+                current_reviews = [r for r in reviews if r.get("seq") == task["edit_seq"]]
+                if not current_reviews:
+                    raise ValueError(
+                        "Production task requires a visual review via omnidcc_record_visual_review after the last edit"
+                    )
+                latest = current_reviews[-1]
+                if latest.get("verdict") != "Ready for User Review" and len(reviews) < MAX_VISUAL_REVIEW_ROUNDS:
+                    raise ValueError(
+                        "Visual review verdict is Continue Iterating; address prioritized suggestions and re-review before finishing"
+                    )
             with self.store.connection() as db:
                 db.execute("BEGIN IMMEDIATE")
                 current = self._read(db, task_id)

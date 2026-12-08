@@ -188,6 +188,16 @@ async def test_learning_tools_preserve_quotes_and_produce_retrievable_success(
     gates.observe(task["task_id"], "save_scene", {}, {"success": True})
     gates.observe(task["task_id"], "verify_network", {}, {"healthy": True})
     record_preview(gates, task["task_id"])
+    task = gates.record_visual_review(
+        task["task_id"],
+        task["revision"],
+        composition_rating="Acceptable",
+        fx_form_rating="Acceptable",
+        lighting_color_rating="Acceptable",
+        technical_rating="Acceptable",
+        summary="测试中已独立审片核对渲染预览",
+        verdict="Ready for User Review",
+    )
     gates.finish(task["task_id"], task["revision"], "", "测试中已核对渲染预览")
     result = await server.call_tool(
         "omnidcc_record_feedback",

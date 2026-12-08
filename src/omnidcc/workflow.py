@@ -19,7 +19,7 @@ HOST_WORKFLOW_INSTRUCTIONS = """【OmniDCC 宿主执行约束：纯文本通用�
 2. 优先调用 omnidcc_prepare_task_brief(task_id=...) 一次聚合读取 production_rules、context、所选模块纯文本手册 omnidcc_get_module_knowledge、omnidcc_search_memory 及 Houdini 必需的 get_workflow_guide("discipline") 与模块上游指南；按 deferred_reads、missing 和 next_offset 补读，携带同一 omnidcc_task_id。需要现成工程模板时直接调用 omnidcc_search_published_templates。
 3. 正式任务调用 omnidcc_set_task_plan 保存 method、applies_when、changes 和实际读过的 selected_sources（如 memory:...），或真实 no_match_reason。检查返回状态；missing 非空、存在未解问题或未放行时，只能继续只读调查、补证据或登记问题，禁止修改工程、缓存、渲染和保存。工具参数以实际 schema 为准：任务管理工具使用 task_id，受门禁的操作使用 omnidcc_task_id。
 4. 放行后携带同一 omnidcc_task_id 制作；优先专用工具，不用 Python、shell、其他 MCP 或切换宿主绕过门禁。需求、输入、工程路径、端口等条件改变，先 omnidcc_update_task，再补读受影响证据并重新保存方案。报错后读 omnidcc_get_task 按缺项恢复，不删除任务 ID、伪造来源或盲目重试。
-5. 保存当前工程，执行结构核验（Nuke 用 find_broken_reads，Houdini 和 Maya 用 verify_network），用同一 omnidcc_task_id 获取并实际查看新预览。动态效果检查多个时间点。omnidcc_save_checkpoint 只记阶段进度；无需归档工程文件，直接调用 omnidcc_finish_task 提交当前 revision 和真实 verification_note（须包含实际画面观察结论）。新修改或校验失败使旧验证失效。无画面证据不得宣称视觉验收通过。
+5. 保存当前工程，执行结构核验（Nuke 用 find_broken_reads，Houdini 和 Maya 用 verify_network），用同一 omnidcc_task_id 获取并实际查看新预览。动态效果检查多个时间点。正式制作任务（production）须按 omnidcc-visual-critique（构图/整体美感与 FX 形态优先于灯光色彩与曝光，禁止唯曝光论；默认单帧，成片审首/中/尾三帧）以独立视角完成审片，并调用 omnidcc_record_visual_review 登记结构化评审结果：若结论为 Continue Iterating，按优先级修改并复审（最多 3 轮）；仅在 Ready for User Review 或达 3 轮上限后，调用 omnidcc_finish_task 提交当前 revision 和真实 verification_note（纯咨询、只读调查无需审片）。omnidcc_save_checkpoint 只记阶段进度；无需归档工程文件。新修改或校验失败使旧验证与旧审片失效。无画面证据不得宣称视觉验收通过。
 6. 纯文本通用经验回写（按 omnidcc-learning）：
    - 由当前助手按实际技巧为每条经验选具体模块，分别刷新对应手册。general 只用于软件级通用经验。
    - 用户提出长期规范 → 及时 omnidcc_record_user_rule；
@@ -35,5 +35,5 @@ HOST_STARTUP_INSTRUCTIONS = (
     "一般问答直接回答。FX 咨询先用 omnidcc_search_memory 查内部经验，再用 omnidcc_get_memory 读命中详情；"
     "适用的内部经验优先于任何外部搜索结果。仅现场检查或实际操作需要连接 DCC。"
     "制作前核对真实会话，按 omnidcc_get_host_workflow 和 omnidcc_prepare_task_brief 执行。"
-    "写入携带 omnidcc_task_id，交付前保存、结构核验并获取当前画面凭据。"
+    "写入携带 omnidcc_task_id，正式制作任务交付前保存、结构核验、获取当前画面凭据并完成 omnidcc_record_visual_review 审片（咨询与只读无需审片）。"
 )
