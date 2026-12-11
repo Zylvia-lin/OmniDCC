@@ -5,7 +5,7 @@ description: Distills reusable cross-project production knowledge, conventions, 
 
 # Persistent Production Knowledge Guide
 
-Users do not need to explicitly say "remember this." Whenever a DCC session reveals a clear long-term convention, a resolved bug, a user correction, or a confirmed method, distill reusable **general production knowledge** using this workflow.
+Users do not need to explicitly say "remember this," and you must **not wait for `omnidcc_finish_task`**. Whenever a DCC turn reveals a reusable user correction, pitfall, or craft preference, **default to capturing it in the same turn via `omnidcc_submit_experience(source_type="user", ...)` under the exact `software` + `module`** (retrieved on demand and periodically consolidated via `dream`, keeping rule payloads lean) and add a brief one-line confirmation at the end of your reply (e.g., `已自动记录经验（houdini/pyro）：...（如需修改或撤销请告知）`). Keep `omnidcc_record_user_rule` strictly reserved for a small set of global hard conventions so the rule list never bloats. Skip one-off single-shot value tweaks (e.g., "make this frame slightly darker") to keep signal-to-noise high.
 
 > **Core Boundary**: **Knowledge belongs in OmniDCC (optional FX scene assets belong in the external FX Template library).**
 > Scenes, textures, render sequences, and previews stay in production directories. Distill portable rules, recipes, node skeletons, and troubleshooting steps. Raw user quotes and provenance stay in the local cache; Git tracks only reviewed general summaries.
@@ -18,9 +18,9 @@ Sanitize and refine before writing any entry:
 3. **Keep Entries Concise**: Target 150–600 words with clear `applies_when` (in-scope and out-of-scope boundaries), `method` (core steps / node skeleton / expressions), and `reason` (underlying mechanism and caveats).
 4. **No Filler Entries**: If a turn is routine shot delivery with no new cross-project insight, do not force a write. If a finished FX scene is worth reusing as-is, suggest publishing it to the external FX Template library.
 
-## 1. Long-Term User Conventions (Rule)
+## 1. Long-Term User Conventions (Rule — Keep Strictly Lean)
 
-1. Distinguish long-term rules from one-off shot tweaks; store only explicit long-term requirements.
+1. Because `user_rules` are loaded at the start of every task, **do not dump routine corrections or module-specific tips into `user_rules`**. Reserve `omnidcc_record_user_rule` strictly for a small number of global hard conventions (e.g., path, naming, versioning, or pipeline invariants); route normal corrections and preferences to module-scoped `memories` instead.
 2. Read `omnidcc_get_production_rules` first (paginate `omitted_rules` via `next_offset`, expand `detail_required` via `omnidcc_get_user_rule`).
 3. Call `omnidcc_record_user_rule` with the refined rule, real `user_quote`, source, scope (default `global`), target software (`all` / `houdini` / `nuke` / `maya`), and `expected_revision`.
 4. Never overwrite a newer requirement, and never fabricate a `user_quote` from model suggestions.
@@ -46,7 +46,10 @@ When a general problem is solved or a portable recipe is verified in a live DCC 
 
 ## 3. Iterative Corrections & Final Acceptance
 
-1. **In-Progress Corrections**: Call `omnidcc_record_feedback` with `effect_type`, `attempt_id`, `software`, `modules`, issue, adjustment, reason, result, and `user_quote`; keep `outcome` as `pending` / `improved` / `failed` until confirmed.
+1. **In-Progress Corrections (Same-Turn Capture → Default to Module Memory)**:
+   - If the user provides a **reusable correction, pitfall, or craft preference** during an unfinished task → call `omnidcc_submit_experience(source_type="user", ...)` **in the same turn** under the matching `software` + `module` (do not wait for task completion, and do not bloat `user_rules`) and echo a one-line note at the end of your reply.
+   - Only if the user explicitly establishes a **global hard pipeline invariant** (path/naming/versioning) → call `omnidcc_record_user_rule` in the same turn and echo a one-line note.
+   - For **shot-specific iterative attempts** still being verified → call `omnidcc_record_feedback` with `effect_type`, `attempt_id`, `software`, `modules`, issue, adjustment, reason, result, and `user_quote`; keep `outcome` as `pending` / `improved` / `failed` until confirmed.
 2. **Explicit User Acceptance**:
    - Confirm the task has passed `omnidcc_finish_task` (via save, structural check, and live visual verification—no scene archiving).
    - Update feedback to `outcome="accepted"` using the same `omnidcc_task_id` (`case_id` empty, no scene or screenshot saved).

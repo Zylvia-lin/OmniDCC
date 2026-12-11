@@ -27,9 +27,10 @@ HOST_WORKFLOW_INSTRUCTIONS = """【OmniDCC 宿主执行约束：纯文本通用�
 3. 正式任务调用 omnidcc_set_task_plan 保存 method、applies_when、changes 和实际读过的 selected_sources（如 memory:...），或真实 no_match_reason；方案中明确是否复用模板及当前场景参数基线。检查返回状态；missing 非空、存在未解问题或未放行时，只能继续只读调查、补证据或登记问题，禁止修改工程、缓存、渲染和保存。工具参数以实际 schema 为准：任务管理工具使用 task_id，受门禁的操作使用 omnidcc_task_id。
 4. 放行后携带同一 omnidcc_task_id 制作；先只读采集目标节点现有参数与场景尺度基线，再以现有参数为基准分阶段小步调整（每阶段看预览+核对关键数值，拒绝一口气盲调）；优先专用工具，不用 Python、shell、其他 MCP 或切换宿主绕过门禁。需求、输入、工程路径、端口等条件改变，先 omnidcc_update_task，再补读受影响证据并重新保存方案。报错后读 omnidcc_get_task 按缺项恢复，不删除任务 ID、伪造来源或盲目重试。
 5. 保存当前工程，执行结构核验（Nuke 用 find_broken_reads，Houdini 和 Maya 用 verify_network），用同一 omnidcc_task_id 获取并实际查看新预览。动态效果检查多个时间点。正式制作任务（production）须按 omnidcc-visual-critique（构图/整体美感与 FX 形态优先于灯光色彩与曝光，禁止唯曝光论；默认单帧，成片审首/中/尾三帧）以独立视角完成审片，并调用 omnidcc_record_visual_review 登记结构化评审结果：若结论为 Continue Iterating，按优先级修改并复审（最多 3 轮）；仅在 Ready for User Review 或达 3 轮上限后，调用 omnidcc_finish_task 提交当前 revision 和真实 verification_note（纯咨询、只读调查无需审片）。omnidcc_save_checkpoint 只记阶段进度；无需归档工程文件。新修改或校验失败使旧验证与旧审片失效。无画面证据不得宣称视觉验收通过。
-6. 纯文本通用经验回写（按 omnidcc-learning）：
+6. 纯文本通用经验回写（按 omnidcc-learning，当轮即时捕获，严控长期规范膨胀）：
+   - **当轮自动落库（不依赖任务完成，不要求用户口头提醒）**：只要用户在对话中给出可跨镜头复用的纠错、避坑点或制作技巧，**默认在当轮调用 `omnidcc_submit_experience(source_type="user", ...)` 写入对应软件与具体模块的 `memories`**（按需检索、可由 `dream` 定期合并去重，不撑大每次开局加载的规范上下文），并在回复末尾用一行简短回显（如“已自动记录经验到 houdini/pyro：xxx，如需修改或撤销请告知”）；单镜头一次性微调数值不写入。
+   - **严格收口长期规范（`omnidcc_record_user_rule`）**：`user_rules` 每次任务都会加载，**不要把日常对话纠错或局部技巧塞进长期规范**；仅对极少数必须全局强制执行的路径、命名、版本或管线铁律才写入 `user_rules`，避免规范库越来越庞大。
    - 由当前助手按实际技巧为每条经验选具体模块，分别刷新对应手册。general 只用于软件级通用经验。
-   - 用户提出长期规范 → 及时 omnidcc_record_user_rule；
    - 正式任务通过 omnidcc_finish_task 且用户明确认可后，用同一 omnidcc_task_id 记录 accepted 反馈；未确认时保持 pending/improved/failed。
    - 纠错/排错解决并提炼出跨项目通用方法 → 直接 omnidcc_submit_experience，或基于 accepted 的反馈用 omnidcc_finalize_learning 提纯。现场观察需关联当前已核验且有 accepted 反馈的正式任务才能生效，其余作为候选保存。默认 project_dependent=False，去除本机盘符路径、项目名、镜头号与单镜头写死数值。无新通用经验则不凑数入库。
 
@@ -44,4 +45,5 @@ HOST_STARTUP_INSTRUCTIONS = (
     "效果制作坚持“模板库优先 + 以现有参数为基准小步调整 + 分阶段看图验证”："
     "制作前核对真实会话，按 omnidcc_get_host_workflow 和 omnidcc_prepare_task_brief 执行（自动探测模板库并汇报状态）。"
     "写入携带 omnidcc_task_id，正式制作任务交付前保存、结构核验、获取当前画面凭据并完成 omnidcc_record_visual_review 审片（咨询与只读无需审片）。"
+    "用户对话中给出可复用纠错、避坑或制作偏好时，无需等任务完结或用户提醒，默认当轮调用 omnidcc_submit_experience(source_type=\"user\") 写入对应模块经验库（按需检索且可由 dream 合并去重，避免撑大长期规范），并在回复末尾简短回显；仅极少数全局硬性铁律才写入 omnidcc_record_user_rule。"
 )
