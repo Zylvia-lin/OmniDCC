@@ -415,6 +415,7 @@ class TaskGates:
                 if latest_review
                 else None
             ),
+            "template_check": task.get("template_check"),
         }
 
     @staticmethod
@@ -695,12 +696,29 @@ class TaskGates:
             self._write(db, task)
 
     def observe(self, task_id, tool, arguments, result):
-        if tool == "omnidcc_search_published_templates":
-            return
         # The Houdini/shared adapter compact-serializes dicts before the SDK returns.
         if isinstance(result, str):
             with suppress(ValueError):
                 result = json.loads(result)
+        if tool == "omnidcc_search_published_templates":
+            if not isinstance(result, dict):
+                return
+            items = result.get("items") if isinstance(result.get("items"), list) else []
+            check = {
+                "seq": 0,
+                "query": str(arguments.get("query", "") or "")[:100],
+                "available": bool(result.get("available")),
+                "returned_count": len(items) if result.get("available") else 0,
+            }
+            if result.get("reason"):
+                check["reason"] = str(result["reason"])
+            with self.store.connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                task = self._read(db, task_id)
+                check["seq"] = task["edit_seq"]
+                task["template_check"] = check
+                self._write(db, task)
+            return
         if not successful(result):
             return
         if (

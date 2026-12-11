@@ -31,17 +31,25 @@ When the user invokes this skill to execute production work on a shot, that requ
      - **Full production / new setups**: `kind="production"`.
      - **Local parameter tweaks / debugging in the same scene**: `kind="quick_tweak"` (keeps port lock, scene path lock, and `$HIP`/File Cache guardrails; blocks heavy builds; capped at 15 edits; upgrade to `production` via `omnidcc_update_task` if scope grows).
 
-2. **Gather Knowledge & Search Templates (Prefer `omnidcc_prepare_task_brief`)**
-   - **Call `omnidcc_prepare_task_brief(task_id=...)` first**: fetches `production_rules` (auto-expanding `detail_required`), `context`, selected `module_knowledge`, `memory_matches` (with automatic `reference_hint` follow-up), plus Houdini's required `get_workflow_guide("discipline")` and module upstream guides in one call while recording gate credentials. Follow up on any `deferred_reads`, `task_state.missing`, and `next_offset`.
+2. **Gather Knowledge & Check Templates First (Prefer `omnidcc_prepare_task_brief`)**
+   - **Call `omnidcc_prepare_task_brief(task_id=...)` first**: fetches `production_rules` (auto-expanding `detail_required`), `context`, selected `module_knowledge`, `memory_matches` (with automatic `reference_hint` follow-up), **automatic `template_library` status & candidate probe**, plus Houdini's required `get_workflow_guide("discipline")` and module upstream guides in one call while recording gate credentials. Follow up on any `deferred_reads`, `task_state.missing`, and `next_offset`.
    - Pass the same `omnidcc_task_id` to `omnidcc_get_memory` / `omnidcc_get_user_rule` when full entries are needed.
-   - Call `omnidcc_search_published_templates` only when FX production can reuse an existing template scene or HDA; if 1–3 matches are returned, auto-download their preview `.mov` files and preview them inline in chat as animated WebP (with links to the original `.mov`).
+   - **Template-First Priority (3 Tiers)**:
+     1. **User-Supplied Local Template Scene or Directory (Highest Priority)**: When the user directly provides a `.hip`/`.hda` file or a template folder, register it in `input_paths` (`omnidcc_prepare_task_brief` auto-lists it under `local_template_inputs`). Inspect it read-only first, **save an iterative working copy for the shot (never overwrite the source template)**, and adapt directly from its existing network and parameters.
+     2. **External FX Template Library**: If no local template was provided, review `template_library` from the brief. If `available` is `true` and returns 1–3 matches, immediately download their preview `.mov` files and embed animated WebP previews inline in chat (with links to the original `.mov`); if the long goal query returned 0 matches, retry `omnidcc_search_published_templates` once with 1–2 concise core FX keywords (e.g., `fire`, `smoke`, `explosion`, `spark`, `火焰`, `烟雾`). If `available` is `false`, explicitly report `reason` and `hint` (e.g., desktop client not running or not logged in) to the user instead of silently skipping.
+     3. **Current Scene Baseline**: If neither local nor library templates apply, anchor all edits to the existing scene's parameters.
 
-3. **Save Production Plan (Required for `production`: `omnidcc_set_task_plan`)**
-   - `quick_tweak` unlocks local edits once the brief is read; `production` requires `method`, `applies_when`, `changes`, actually read `selected_sources` (`memory:` IDs), and corresponding `source_adaptations` (or a genuine `no_match_reason` if none apply).
+3. **Capture Parameter Baseline & Save Production Plan (Required for `production`: `omnidcc_set_task_plan`)**
+   - **Baseline-First Inspection (Read-Only)**: Before editing any template or existing scene, inspect and record the current baseline—key node parameters (`get_parameters`), Ramp/curve values, real-world scene scale (`get_bounding_box`), and geometry/volume/attribute stats (`get_geometry_info`, `get_attrib_stats` on `v`/`pscale`/`age`, `get_volume_info`). Never overwrite coupled sim/shader parameters with blind textbook guesses.
+   - `quick_tweak` unlocks local edits once the brief is read; `production` requires `method`, `applies_when`, `changes` (explicitly noting template reuse vs. existing-scene baseline), actually read `selected_sources` (`memory:` IDs), and corresponding `source_adaptations` (or a genuine `no_match_reason` if none apply).
    - While `missing` is non-empty, open questions remain, or the gate is locked, only read-only inspection or logging questions is allowed—no scene edits, caching, rendering, or saving.
 
-4. **Gated Execution & Change Maintenance**
+4. **Gated Stage-by-Stage Execution (Baseline-Anchored Iteration)**
    - Once unlocked, pass the same `omnidcc_task_id` to node edits, parameter updates, caches, renders, and saves; batch operations reuse the active task's credentials.
+   - **Adjust Relative to Baseline & Adapt to the Shot (Template ≠ Final)**:
+     - Make proportional, incremental edits anchored to the captured baseline (e.g., 0.5×–2× steps, keeping a clear before → after diff). Do not tear down working networks or batch-randomize all parameters at once.
+     - **Templates are a starting point, never a drop-in final**: Explicitly adapt the template to the current shot's specifics—**real-world scale/bbox**, **camera framing & perspective**, **hero emitter geometry & animation**, **colliders/occluders**, **frame range & timing/pacing (onset/peak/decay)**, **wind/gravity/force direction**, and **target silhouette/look differences** (adding or modifying forces, secondary emitters, VEX, Ramps, or shaders as needed instead of shipping untouched template defaults).
+   - **Stage-by-Stage Short Loops**: Progress in short verified stages—**① Emitter / macro framing → ② Low-res motion & pacing (multi-frame check + `v`/`age`/`density` stats) → ③ Secondary breakup & detail → ④ Shading, lighting & render**—inspecting visuals and stats at each stage before moving on.
    - Prefer dedicated tools and native nodes; never bypass the gate with arbitrary Python, shell commands, or external MCP tools.
    - If requirements, inputs, `scene_path`, port, or FPS change, call `omnidcc_update_task` (with current `revision`) first, refresh affected evidence, and update the plan; update `scene_path` before saving to a new file.
    - If ambiguities remain after investigation, call `omnidcc_task_question` to log concrete questions, ask the user in chat, and resolve only with genuine answers.
@@ -66,4 +74,4 @@ When the user invokes this skill to execute production work on a shot, that requ
 
 ## Milestone Reporting
 
-Each milestone report must list: `task_id` / `revision`, rules/modules/source IDs read, plan approval state, scene save and network/visual verification evidence, rule/experience write results, and remaining items (explicitly stating `"Not executed / Pending"` and the reason for anything skipped).
+Each milestone report must list: `task_id` / `revision`, **template library check** (query, available status, selected template or fallback reason), **baseline parameter diff** (key parameters before → after), rules/modules/source IDs read, plan approval state, scene save and network/visual verification evidence, rule/experience write results, and remaining items (explicitly stating `"Not executed / Pending"` and the reason for anything skipped).

@@ -1,6 +1,7 @@
 """Shared knowledge operations. No DCC connections or MCP server initialization."""
 
 import asyncio
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -16,10 +17,54 @@ from omnidcc.modules import module_catalog, require_classified_modules
 from omnidcc.production_rules import production_rules
 from omnidcc.store import Store, compact, scope_id
 from omnidcc.task_gates import TaskGates
+from omnidcc.vfx_catalog import search_published_templates_brief
 
 RULES_PAGINATION_ERROR = (
     "max_chars must be 1024..12000 and offset must be >= 0; paginate using next_offset"
 )
+_LOCAL_TEMPLATE_EXTS = frozenset(
+    {".hip", ".hipnc", ".hiplc", ".hda", ".hdalc", ".hdanc", ".otl", ".nk", ".ma", ".mb"}
+)
+_LOCAL_PREVIEW_EXTS = frozenset({".mov", ".mp4", ".webp", ".png", ".jpg", ".jpeg"})
+
+
+def _inspect_local_template_inputs(input_paths: list[str]) -> list[dict]:
+    """Read-only discovery of user-supplied local template scenes or directories."""
+    found: list[dict] = []
+    for raw in input_paths:
+        text = str(raw or "").strip()
+        if not text:
+            continue
+        path = Path(text)
+        suffix = path.suffix.lower()
+        if path.is_file() and suffix in _LOCAL_TEMPLATE_EXTS:
+            found.append({"path": text, "kind": "scene_file", "ext": suffix})
+        elif path.is_dir():
+            scenes: list[str] = []
+            previews: list[str] = []
+            try:
+                for child in sorted(path.iterdir(), key=lambda p: p.name.lower()):
+                    if not child.is_file():
+                        continue
+                    ext = child.suffix.lower()
+                    if ext in _LOCAL_TEMPLATE_EXTS and len(scenes) < 12:
+                        scenes.append(child.name)
+                    elif ext in _LOCAL_PREVIEW_EXTS and len(previews) < 6:
+                        previews.append(child.name)
+            except OSError:
+                pass
+            if scenes or previews:
+                found.append(
+                    {
+                        "path": text,
+                        "kind": "template_dir",
+                        "scene_files": scenes,
+                        "preview_files": previews,
+                    }
+                )
+        elif suffix in _LOCAL_TEMPLATE_EXTS:
+            found.append({"path": text, "kind": "scene_file", "ext": suffix, "exists": False})
+    return found
 
 
 async def omnidcc_sync_module_baselines() -> dict:
@@ -592,7 +637,48 @@ async def omnidcc_prepare_task_brief(
             if include("module_memory_matches", module_matches | {mod: matches}):
                 module_matches[mod] = matches
                 observe("omnidcc_search_memory", args, matches)
-        include("template_library_hint", "需要现成工程时调用 omnidcc_search_published_templates。")
+        local_templates = _inspect_local_template_inputs(list(task.get("input_paths") or []))
+        if local_templates:
+            include("local_template_inputs", local_templates)
+
+        template_budget = min(2400, max(512, max_chars // 5))
+        template_result = search_published_templates_brief(
+            search_query, limit=5, max_chars=template_budget
+        )
+        observe(
+            "omnidcc_search_published_templates",
+            {"query": search_query, "limit": 5},
+            template_result,
+        )
+        if not include("template_library", template_result):
+            compact_template = {
+                "source": template_result.get("source", "vfx-template-library"),
+                "available": bool(template_result.get("available")),
+                "query": template_result.get("query", search_query),
+                "returned_count": len(template_result.get("items") or []),
+            }
+            if template_result.get("reason"):
+                compact_template["reason"] = template_result["reason"]
+            include("template_library", compact_template)
+            deferred.append("omnidcc_search_published_templates")
+        if local_templates:
+            include(
+                "template_library_hint",
+                "已检测到用户直接提供的本地模板工程/目录（local_template_inputs）：优先以该本地模板为起点另存为镜头迭代版（严禁覆盖源模板）；模板只是起点而非成品，必须按当前镜头具体情况做针对性适配改造；仅需补充资产时再查 omnidcc_search_published_templates。",
+            )
+            include(
+                "parameter_baseline_guidance",
+                "先只读核查本地模板工程（另存为镜头迭代版，绝不覆盖源模板），采集模板既有节点参数与尺度作为基线；模板不等于最终效果，必须按当前镜头的尺度、机位构图、主体动画/碰撞、时间节奏、光影氛围与目标效果差异做针对性改造（包括小步调参及必要的节点/力场/VEX增改），禁止原样照搬交差。",
+            )
+        else:
+            include(
+                "template_library_hint",
+                "优先查看 template_library 命中结果（模板只是起点而非成品，必须按当前镜头具体情况适配改造）；若长句未命中，换用 1–2 个核心效果词调用 omnidcc_search_published_templates 复查。",
+            )
+            include(
+                "parameter_baseline_guidance",
+                "优先复用命中模板或当前场景既有节点参数作为安全基线：改动前先只读采集关键节点参数、bbox尺度与几何/体素/灯光统计；模板不等于最终效果，必须围绕当前镜头的尺度、构图、节奏、碰撞与目标效果差异做针对性适配改造，既禁止凭空重置盲搭，也禁止生搬硬套模板参数交差。",
+            )
 
         context = Store(root).get_context(project_id, shot_id, "", min(2000, max(768, max_chars // 8)), software)
         if not include("context", context):

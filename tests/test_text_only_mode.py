@@ -379,3 +379,112 @@ def test_embeddings_stdlib_http_client_parses_openai_response(monkeypatch):
     monkeypatch.setattr(urllib.request, "build_opener", lambda *args: FakeOpener())
     vectors = embed_texts(["first", "second"])
     assert vectors == [[1.0, 0.0], [0.0, 1.0]]
+
+
+@pytest.mark.asyncio
+async def test_prepare_task_brief_auto_probes_template_library_and_records_status(
+    tmp_path, monkeypatch
+):
+    from omnidcc import data_api, vfx_catalog
+
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("VFX_LIBRARY_URL", raising=False)
+    monkeypatch.delenv("VFX_LIBRARY_TOKEN", raising=False)
+    monkeypatch.delenv("VFX_LIBRARY_COOKIE", raising=False)
+    monkeypatch.delenv("VFX_LIBRARY_CONFIG", raising=False)
+    monkeypatch.setattr(vfx_catalog, "_catalog_dir", lambda: tmp_path / "missing_catalog")
+
+    gates = TaskGates(tmp_path)
+    task = gates.begin(
+        TaskSpec(
+            project_id="proj_tpl",
+            shot_id="sh010",
+            software="houdini",
+            kind="production",
+            scene_path=str(tmp_path / "fire_v01.hip"),
+            endpoint="127.0.0.1:18186",
+            goal="爆炸火焰烟雾主体调整",
+            acceptance=["动态自然且无报错"],
+            budget="标准迭代",
+            modules=["pyro"],
+        )
+    )
+    tid = task["task_id"]
+
+    # Case 1: Template library unavailable -> explicit reason reported and recorded on task.
+    brief = await omnidcc_prepare_task_brief(task_id=tid, max_chars=8000)
+    assert brief["template_library"]["available"] is False
+    assert brief["template_library"]["reason"] == "not_configured"
+    assert "parameter_baseline_guidance" in brief
+    summary = gates.get(tid)
+    assert summary["template_check"]["available"] is False
+    assert summary["template_check"]["reason"] == "not_configured"
+
+    # Case 2: Template library available with matching item -> surfaced directly in brief.
+    monkeypatch.setattr(
+        data_api,
+        "search_published_templates_brief",
+        lambda query="", **kwargs: {
+            "source": "vfx-template-library",
+            "available": True,
+            "query": query,
+            "items": [{"id": "11111111-2222-3333-4444-555555555555", "title": "Pyro Explosion Base"}],
+            "returned_count": 1,
+            "guidance": "优先复用模板",
+        },
+    )
+    brief_hit = await omnidcc_prepare_task_brief(task_id=tid, max_chars=8000)
+    assert brief_hit["template_library"]["available"] is True
+    assert brief_hit["template_library"]["returned_count"] == 1
+    assert brief_hit["template_library"]["items"][0]["title"] == "Pyro Explosion Base"
+    summary_hit = gates.get(tid)
+    assert summary_hit["template_check"]["available"] is True
+    assert summary_hit["template_check"]["returned_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_prepare_task_brief_detects_local_template_dir_and_scene_inputs(
+    tmp_path, monkeypatch
+):
+    from omnidcc import vfx_catalog
+
+    monkeypatch.setenv("OMNIDCC_DATA_ROOT", str(tmp_path))
+    monkeypatch.delenv("VFX_LIBRARY_URL", raising=False)
+    monkeypatch.delenv("VFX_LIBRARY_TOKEN", raising=False)
+    monkeypatch.delenv("VFX_LIBRARY_COOKIE", raising=False)
+    monkeypatch.delenv("VFX_LIBRARY_CONFIG", raising=False)
+    monkeypatch.setattr(vfx_catalog, "_catalog_dir", lambda: tmp_path / "missing_catalog")
+
+    tpl_dir = tmp_path / "pyro_pack"
+    tpl_dir.mkdir()
+    (tpl_dir / "explosion_master.hip").write_text("hip", encoding="utf-8")
+    (tpl_dir / "preview.mov").write_bytes(b"mov")
+    direct_hda = tmp_path / "spark_emitter.hda"
+    direct_hda.write_text("hda", encoding="utf-8")
+
+    gates = TaskGates(tmp_path)
+    task = gates.begin(
+        TaskSpec(
+            project_id="proj_local",
+            shot_id="sh030",
+            software="houdini",
+            kind="production",
+            scene_path=str(tmp_path / "shot_v01.hip"),
+            endpoint="127.0.0.1:18186",
+            goal="基于本地模板调整爆炸细节",
+            acceptance=["保留母版结构并匹配镜头尺度"],
+            budget="快速适配",
+            modules=["pyro"],
+            input_paths=[str(tpl_dir), str(direct_hda)],
+        )
+    )
+    brief = await omnidcc_prepare_task_brief(task_id=task["task_id"], max_chars=8000)
+    local_inputs = brief["local_template_inputs"]
+    assert len(local_inputs) == 2
+    assert local_inputs[0]["kind"] == "template_dir"
+    assert "explosion_master.hip" in local_inputs[0]["scene_files"]
+    assert "preview.mov" in local_inputs[0]["preview_files"]
+    assert local_inputs[1]["kind"] == "scene_file"
+    assert local_inputs[1]["ext"] == ".hda"
+    assert "严禁覆盖源模板" in brief["template_library_hint"]
+    assert "严禁覆盖源模板" in brief["parameter_baseline_guidance"] or "绝不覆盖源模板" in brief["parameter_baseline_guidance"]

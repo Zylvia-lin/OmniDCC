@@ -252,6 +252,18 @@ def _download_preview_sync(
         client.close()
 
 
+def _unavailable(reason: str, hint: str, *, origin: str = "") -> dict:
+    payload = {
+        "source": _SOURCE,
+        "available": False,
+        "reason": reason,
+        "hint": hint,
+    }
+    if origin:
+        payload["origin"] = origin
+    return payload
+
+
 def _search(
     query: str,
     offset: int,
@@ -259,17 +271,25 @@ def _search(
     max_chars: int = _DEFAULT_MAX_CHARS,
     download_mov: bool = False,
     download_dir: str = "",
+    timeout: float = 10.0,
 ) -> dict:
-    unavailable = {"source": _SOURCE, "available": False}
     conn = _catalog_connection()
     if conn is None:
-        return unavailable
+        return _unavailable(
+            "not_configured",
+            "未检测到特效模板库配置或客户端登录态；请先启动并登录 VFX Template Library 客户端，或配置 VFX_LIBRARY_URL 与 VFX_LIBRARY_TOKEN。",
+        )
 
-    client = _open_client(conn, timeout=10.0)
+    origin = conn.origin()
+    client = _open_client(conn, timeout=timeout)
     try:
         status = _request_json(client, f"{conn.base_path}{conn.api_prefix}/status", conn.headers)
         if status.get("ready") is not True:
-            return unavailable
+            return _unavailable(
+                "not_ready",
+                "特效模板库服务已连接但尚未就绪；请检查客户端登录状态与目录同步状态。",
+                origin=origin,
+            )
         params = urlencode({"query": query, "offset": offset, "limit": limit})
         result = _request_json(
             client,
@@ -277,15 +297,22 @@ def _search(
             conn.headers,
         )
         if not result:
-            return unavailable
+            return _unavailable(
+                "empty_response",
+                "特效模板库未返回有效目录数据；请检查客户端服务状态后重试。",
+                origin=origin,
+            )
     except (OSError, ValueError, http.client.HTTPException):
-        return unavailable
+        return _unavailable(
+            "connection_failed",
+            "无法连接到特效模板库服务；请确认 VFX Template Library 客户端已启动且本地服务正常监听。",
+            origin=origin,
+        )
     finally:
         client.close()
 
     items = result.get("items")
     if isinstance(items, list):
-        origin = conn.origin()
         target_dir = _resolve_safe_preview_dir(download_dir) if download_mov else _default_preview_dir()
         for item in items:
             if not isinstance(item, dict):
@@ -303,6 +330,64 @@ def _search(
                         _log.debug("Failed to download preview for %s: %s", tid, exc)
 
     return _trim_budget({**result, "available": True}, max_chars)
+
+
+def search_published_templates_brief(
+    query: str = "",
+    *,
+    limit: int = 5,
+    max_chars: int = 2400,
+    timeout: float = 2.0,
+) -> dict:
+    """Fast non-blocking template library probe used inside omnidcc_prepare_task_brief."""
+    trimmed_query = " ".join(query.strip().split())[:100]
+    safe_limit = max(1, min(limit, 10))
+    safe_budget = max(_MIN_MAX_CHARS, min(max_chars, _MAX_MAX_CHARS))
+    result = _search(
+        trimmed_query,
+        0,
+        safe_limit,
+        max_chars=safe_budget,
+        download_mov=False,
+        timeout=timeout,
+    )
+    if not result.get("available"):
+        return {
+            **result,
+            "query": trimmed_query,
+            "guidance": (
+                "模板库当前不可用，请向用户明确说明原因；若暂不使用模板，请先读取当前场景已有节点参数与几何/体素尺度作为基线，再做小步增量调整，避免从零盲猜参数。"
+            ),
+        }
+
+    items = result.get("items") if isinstance(result.get("items"), list) else []
+    payload = {**result, "query": trimmed_query}
+    if items:
+        payload["guidance"] = (
+            "优先检查并预览上述模板（1–3 个命中时立即下载预览 MOV 转 WebP 展示）；"
+            "优先以模板工程/HDA 的既有参数为基准做镜头化调整，不要从零重搭。"
+        )
+        return _trim_budget(payload, safe_budget)
+
+    if trimmed_query:
+        # Check whether the catalog has published templates under broader terms.
+        catalog_probe = _search(
+            "",
+            0,
+            min(safe_limit, 5),
+            max_chars=min(safe_budget, 1200),
+            download_mov=False,
+            timeout=timeout,
+        )
+        if catalog_probe.get("available"):
+            payload["catalog_total"] = catalog_probe.get(
+                "total", len(catalog_probe.get("items") or [])
+            )
+    payload["guidance"] = (
+        "模板库在线但当前长句关键词未命中；请提取 1–2 个核心效果词（如 火焰/烟雾/爆炸/粒子/闪电/glow）"
+        "再调用 omnidcc_search_published_templates 复查一次；若仍无匹配，则以当前场景既有参数为基准进行小步增量调整。"
+    )
+    return _trim_budget(payload, safe_budget)
 
 
 def _download_single(template_id: str, output_path: str = "") -> dict:
